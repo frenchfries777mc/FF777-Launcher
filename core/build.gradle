@@ -1,0 +1,26 @@
+plugins {
+	id 'java-library'
+}
+
+// core must run on every supported Minecraft version, down to 1.8.9 (Java 8).
+tasks.withType(JavaCompile).configureEach {
+	options.release = 8
+	options.encoding = 'UTF-8'
+	// Java 25's javac warns that release 8 is deprecated; that is expected here.
+	options.compilerArgs += ['-Xlint:-options']
+}
+
+dependencies {
+	// Gson is provided by Minecraft at runtime. 2.2.4 is the version shipped with 1.8.9,
+	// so compiling against it guarantees we only use API that exists on every version.
+	compileOnly 'com.google.code.gson:gson:2.2.4'
+
+	testImplementation 'com.google.code.gson:gson:2.2.4'
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}

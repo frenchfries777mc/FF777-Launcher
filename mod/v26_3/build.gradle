@@ -1,0 +1,58 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = "ff777-client-mc${project.minecraft_version}"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	implementation project(':core')
+}
+
+processResources {
+	def props = [version: project.version, mcVersion: project.minecraft_version, loaderVersion: project.loader_version, javaVersion: project.java_version]
+	inputs.properties props
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+// Ship core's classes and resources inside the mod jar.
+jar {
+	from(project(':core').sourceSets.main.output)
+	from(rootProject.file('LICENSE')) {
+		rename { "LICENSE_ff777-client" }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = project.java_version as int
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(project.java_version)
+	targetCompatibility = JavaVersion.toVersion(project.java_version)
+}
+
+// Dev runs: client and server in separate folders so they don't share files.
+loom {
+	runs {
+		client {
+			runDir 'run/client'
+			programArgs '--username', 'FF777Dev'
+			// ./gradlew :mod:v26_3:runClient -PquickJoin=localhost:25565 joins a server right after start.
+			if (project.hasProperty('quickJoin')) {
+				programArgs '--quickPlayMultiplayer', project.property('quickJoin')
+			}
+		}
+		server {
+			runDir 'run/server'
+		}
+	}
+}

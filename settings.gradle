@@ -1,0 +1,18 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'ff777-client'
+
+// Shared, Minecraft-independent logic (Java 8 bytecode so every supported version can use it)
+include 'core'
+
+// Per-version mod adapters
+include 'mod:v26_3'
