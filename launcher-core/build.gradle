@@ -1,0 +1,34 @@
+plugins {
+	id 'java-library'
+	id 'application'
+}
+
+// The launcher ships with its own Java runtime, so it can use a modern Java.
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+	options.encoding = 'UTF-8'
+}
+
+dependencies {
+	implementation 'com.google.code.gson:gson:2.11.0'
+
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+application {
+	mainClass = 'dev.ff777.launcher.cli.Main'
+	applicationName = 'ff777'
+}
+
+processResources {
+	inputs.property 'version', project.version
+	filesMatching('dev/ff777/launcher/build.properties') {
+		expand version: project.version
+	}
+}
+
+test {
+	useJUnitPlatform()
+}

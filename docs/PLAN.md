@@ -310,7 +310,7 @@ FF777 모드는 런처 없이도 동작합니다(Prism, 공식 런처 등에서�
 |---|---|---|
 | **M0** ✅ | 저장소와 빌드 골격, 환경 확인, 이름 변경 | `./gradlew build` 통과 (**완료**) |
 | **M1** ✅ | `core` + 26.3 모드 핵심: 모듈 시스템, 설정, 인게임 메뉴(디자인 토큰), HUD 편집기, P0 위젯, 줌 | Xvfb 게임 화면에 HUD가 보이는 스크린샷 (**완료**: 로컬 서버 접속 상태에서 HUD·메뉴·편집기·저장 확인, core 테스트 12개 통과) |
-| **M2** | `launcher-core` CLI: 모든 버전 바닐라 설치·실행, 자동 Java, Fabric/Legacy Fabric, **Modrinth로 Sodium·Lithium·Iris 자동 구성**, 오프라인 실행 | CLI로 26.3 + FF777 + Sodium + Iris 실행 스크린샷, 1.8.9·1.0 바닐라 실행 |
+| **M2** ✅ | `launcher-core` CLI: 모든 버전 바닐라 설치·실행, 자동 Java, Fabric/Legacy Fabric, **Modrinth로 Sodium·Lithium·Iris 자동 구성**, 오프라인 실행 | CLI로 26.3 + FF777 + Sodium + Iris 실행 스크린샷, 1.8.9·1.0 바닐라 실행 (**완료**: 26.3 서버 접속·HUD 확인, 1.20.4·1.16.5 Fabric, 1.8.9 Legacy Fabric·바닐라, 1.0 바닐라 메인 메뉴 확인, 단위 테스트 21개) |
 | **M3** | 디자인 시안 → `launcher-app` GUI: 홈(PLAY), 버전·인스턴스, 진행률, 로그, 설정 | GUI 스크린샷, GUI로 설치·실행 |
 | **M4** | Microsoft 로그인 + 토큰 보안 저장 | 실계정 로그인 (승인 받은 뒤, 사용자 기기) |
 | **M5** | 셰이더·리소스팩·모드 브라우저, 성능 프리셋, 크래시 도우미 | |
@@ -377,3 +377,13 @@ FF777 모드는 런처 없이도 동작합니다(Prism, 공식 런처 등에서�
 - 로컬 서버: `./gradlew :mod:v26_3:runServer` (eula는 사용자 동의 후 설정, `online-mode=false`, RCON 사용). 26.x 기본값인 화이트리스트를 `whitelist off`로 해제.
 - 클라이언트: `./gradlew :mod:v26_3:runClient -PquickJoin=127.0.0.1:25565`. 첫 실행 시 접근성 안내 화면에서 '계속'을 눌러야 접속 진행.
 - 소리 장치·Realms 관련 오류는 컨테이너 환경 탓이며 무시해도 됩니다.
+
+## 부록 C. 런처 코어 구현 메모 (M2에서 확인)
+
+- 데이터 폴더: Linux `~/.local/share/ff777-launcher`, Windows `%APPDATA%\FF777Launcher` (`FF777_HOME`으로 변경). 게임 파일·라이브러리·에셋·Java는 인스턴스끼리 공유, 인스턴스마다 `instances/<이름>/minecraft` 게임 폴더.
+- 버전 상속: 로더 프로필(자식)이 같은 `group:artifact[:classifier]`를 가진 바닐라(부모) 항목을 대체합니다(Legacy Fabric의 LWJGL 교체). **한 파일 안의 같은 이름은 지우면 안 됩니다**: 1.13~1.18은 같은 LWJGL 이름을 클래스패스용과 네이티브용으로 두 번 씁니다.
+- 26.x는 `arguments.default-user-jvm`(메모리·GC 기본값)과 `os.versionRange` 규칙을 씁니다. Java가 Windows 버전을 빌드 번호 없이 "10.0"으로 알려 주므로 최신 빌드로 간주합니다.
+- 로그: Mojang log4j 설정(1.7~1.18의 Log4Shell 차단 포함)을 적용하고, XML 로그를 읽기 쉬운 줄로 바꿉니다.
+- Modrinth: 정식(release) 우선, 없으면 베타, 그다음 알파. 필수 의존성 자동 설치. 모든 다운로드는 SHA-1/SHA-512 검증, 원격 데이터의 경로는 폴더 밖으로 나가지 못하게 검사(zip slip 방지).
+- 오프라인 계정은 `FF777_DEV=1`일 때만 허용(릴리스 빌드 차단). 1.16.4 이상은 정식 로그인 없이 멀티플레이 버튼이 비활성화되는데, 게임의 정상 동작입니다.
+- Linux에서 LWJGL 2 버전(1.12.2 이하)은 `xrandr` 도구가 없으면 시작 직후 멈춥니다. 런처가 실행 전에 경고합니다.

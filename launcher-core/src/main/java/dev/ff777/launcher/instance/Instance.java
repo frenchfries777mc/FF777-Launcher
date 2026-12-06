@@ -1,0 +1,42 @@
+package dev.ff777.launcher.instance;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** One game setup: a Minecraft version, an optional loader, its mods and its own game folder. Stored as JSON. */
+public final class Instance {
+    public static final int FORMAT = 1;
+
+    public int formatVersion = FORMAT;
+    public String name;
+    /** Vanilla version id, e.g. {@code 26.3}. */
+    public String gameVersion;
+    /** {@code none}, {@code fabric} or {@code legacy-fabric}. */
+    public String loader = "none";
+    public String loaderVersion;
+    /** The version id that is launched: the loader profile id, or the vanilla id without a loader. */
+    public String versionId;
+    /** Maximum heap in MiB; null means the version's own default (or 2048). */
+    public Integer memoryMb;
+    /** A Java executable chosen by the user; null means the Mojang runtime the version asks for. */
+    public String javaPath;
+    public List<InstalledMod> mods = new ArrayList<>();
+
+    public static final class InstalledMod {
+        /** {@code modrinth} or {@code local}. */
+        public String source;
+        /** Modrinth project id, or the file name for local mods. */
+        public String projectId;
+        public String versionId;
+        public String versionNumber;
+        public String fileName;
+        public String sha512;
+    }
+
+    public InstalledMod findMod(String projectId) {
+        for (InstalledMod mod : mods) {
+            if (projectId.equals(mod.projectId)) return mod;
+        }
+        return null;
+    }
+}
