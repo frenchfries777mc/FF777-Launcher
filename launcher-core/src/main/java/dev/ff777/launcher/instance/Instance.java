@@ -33,6 +33,14 @@ public final class Instance {
         public String sha512;
     }
 
+    /** True when a mod file starting with {@code prefix} (e.g. "sodium") is installed. */
+    public boolean hasModFile(String prefix) {
+        for (InstalledMod mod : mods) {
+            if (mod.fileName != null && mod.fileName.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
     public InstalledMod findMod(String projectId) {
         for (InstalledMod mod : mods) {
             if (projectId.equals(mod.projectId)) return mod;

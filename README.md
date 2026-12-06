@@ -34,9 +34,26 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-## Launcher (command line preview)
+## Launcher
 
-The graphical launcher comes later; its engine already works from the command line:
+![FF777 Launcher](docs/images/launcher-home.png)
+
+```bash
+./gradlew :launcher-app:installDist
+launcher-app/build/install/ff777-launcher/bin/ff777-launcher
+```
+
+The window has four pages: **Home** (big PLAY button for the selected instance), **Instances** (create, select,
+reinstall, delete), **Logs** (install and game output) and **Settings** (language, memory, data folder). Creating an
+instance installs Minecraft, the matching Java runtime from Mojang, Fabric (or Legacy Fabric for 1.3.1 - 1.13.2) and,
+on Fabric, Sodium, Lithium, Iris and Fabric API from Modrinth, plus the FF777 mod where it exists for that version.
+Every download is checked against its published hash. Data lives in `~/.local/share/ff777-launcher` (Linux) or
+`%APPDATA%\FF777Launcher` (Windows); set `FF777_HOME` to use another folder. The UI is in Korean and English.
+
+Playing requires a Microsoft account that owns Minecraft; sign-in arrives in the next milestone. Until then only
+development builds (`FF777_DEV=1`) can launch, with an offline name, for testing.
+
+The same engine also works from the command line:
 
 ```bash
 ./gradlew :launcher-core:installDist
@@ -45,18 +62,11 @@ launcher-core/build/install/ff777/bin/ff777 install my263 --version 26.3
 launcher-core/build/install/ff777/bin/ff777 list
 ```
 
-`install` downloads Minecraft, the matching Java runtime from Mojang, Fabric (or Legacy Fabric for 1.3.1 - 1.13.2)
-and, on Fabric, Sodium, Lithium, Iris and Fabric API from Modrinth. Every download is checked against its published
-hash. Data lives in `~/.local/share/ff777-launcher` (Linux) or `%APPDATA%\FF777Launcher` (Windows); set `FF777_HOME`
-to use another folder.
-
-Playing requires a Microsoft account that owns Minecraft; sign-in arrives in a later milestone. Development builds can
-launch with an offline name (`FF777_DEV=1 ff777 launch my263 --offline Steve`) for testing only.
-
 ## License
 
 [MIT](LICENSE). FF777 does not bundle Minecraft, Sodium, Iris, shader packs or other third-party content;
 the launcher downloads them from their official sources (Mojang, Fabric, Modrinth) under their own licenses.
+The launcher includes the [Pretendard](https://github.com/orioncactus/pretendard) font under the SIL Open Font License 1.1.
 
 ---
 
@@ -69,16 +79,26 @@ FF777 Client는 두 부분으로 구성됩니다.
 
 공식 Minecraft 제품이 아니며 Mojang 또는 Microsoft와 관련이 없습니다. 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
 
-### 런처 (명령줄 미리보기)
+### 런처
 
-그래픽 런처는 다음 단계에서 나옵니다. 설치·실행 엔진은 지금 명령줄로 쓸 수 있습니다.
+```bash
+./gradlew :launcher-app:installDist
+launcher-app/build/install/ff777-launcher/bin/ff777-launcher
+```
+
+화면은 **홈**(선택한 인스턴스의 큰 PLAY 버튼), **인스턴스**(만들기·선택·다시 설치·삭제), **로그**(설치·게임 기록),
+**설정**(언어, 메모리, 저장 위치) 네 페이지입니다. 인스턴스를 만들면 Minecraft, 버전에 맞는 Java(Mojang 제공),
+Fabric(1.3.1~1.13.2는 Legacy Fabric), 그리고 Fabric이면 Modrinth에서 Sodium·Lithium·Iris·Fabric API와,
+해당 버전용이 있으면 FF777 모드까지 설치합니다. 모든 파일은 공개된 해시값으로 검증합니다. 화면은 한국어와 영어를 지원합니다.
+
+게임을 하려면 Minecraft를 가진 Microsoft 계정이 필요하며, 로그인은 다음 단계(M4)에서 추가됩니다.
+그전까지는 개발 빌드(`FF777_DEV=1`)에서만 오프라인 이름으로 테스트 실행할 수 있습니다.
+
+같은 엔진을 명령줄로도 쓸 수 있습니다.
 
 ```bash
 ./gradlew :launcher-core:installDist
 launcher-core/build/install/ff777/bin/ff777 install my263 --version 26.3
 ```
 
-`install`은 Minecraft, 버전에 맞는 Java(Mojang 제공), Fabric(1.3.1~1.13.2는 Legacy Fabric), 그리고 Fabric이면
-Modrinth에서 Sodium·Lithium·Iris·Fabric API까지 받아 설치합니다. 모든 파일은 공개된 해시값으로 검증합니다.
-게임을 하려면 Minecraft를 가진 Microsoft 계정이 필요하며, 로그인은 이후 단계에서 추가됩니다.
-오프라인 이름 실행(`FF777_DEV=1 … --offline 이름`)은 개발 빌드의 테스트 전용입니다.
+런처에는 [Pretendard](https://github.com/orioncactus/pretendard) 글꼴(SIL Open Font License 1.1)이 포함되어 있습니다.

@@ -74,6 +74,17 @@ public final class InstanceStore {
         }
     }
 
+    /** Deletes an instance with its game folder (worlds included). Shared game files stay. */
+    public void delete(String name) throws IOException {
+        Path dir = dir(name);
+        if (!Files.isDirectory(dir)) return;
+        try (var walk = Files.walk(dir)) {
+            for (Path p : (Iterable<Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) {
+                Files.deleteIfExists(p);
+            }
+        }
+    }
+
     public List<String> names() throws IOException {
         List<String> names = new ArrayList<>();
         if (!Files.isDirectory(home.instances())) return names;

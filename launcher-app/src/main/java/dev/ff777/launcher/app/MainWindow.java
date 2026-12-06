@@ -1,0 +1,273 @@
+package dev.ff777.launcher.app;
+
+import dev.ff777.launcher.BuildInfo;
+import dev.ff777.launcher.app.pages.HomePage;
+import dev.ff777.launcher.app.pages.InstancesPage;
+import dev.ff777.launcher.app.pages.LogsPage;
+import dev.ff777.launcher.app.pages.SettingsPage;
+import dev.ff777.launcher.app.ui.Icons;
+import dev.ff777.launcher.app.ui.Logo;
+import dev.ff777.launcher.app.ui.NavButton;
+import dev.ff777.launcher.app.ui.RoundedPanel;
+import dev.ff777.launcher.app.ui.Theme;
+import dev.ff777.launcher.app.ui.Ui;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.Timer;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Sidebar on the left, pages in the middle, status bar at the bottom. */
+public final class MainWindow extends JFrame implements Navigator, AppController.Listener {
+    private final AppController controller;
+    private final CardLayout cards = new CardLayout();
+    private final JPanel pages = new JPanel(cards);
+    private final Map<String, NavButton> nav = new LinkedHashMap<>();
+    private final JLabel status = Ui.label("", Theme.regular(13f), Theme.INK_MUTED);
+    private final JProgressBar progress = new JProgressBar(0, 1000);
+    private final JLabel accountName = Ui.label("", Theme.semiBold(14f), Theme.INK);
+    private final JLabel accountState = Ui.label("", Theme.regular(12f), Theme.INK_MUTED);
+    private Timer noticeTimer;
+
+    public MainWindow(AppController controller) {
+        super("FF777 Launcher");
+        this.controller = controller;
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setIconImages(Logo.windowIcons());
+        setMinimumSize(new Dimension(960, 620));
+        setSize(1120, 700);
+        setLocationRelativeTo(null);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Theme.WHITE);
+        root.add(sidebar(), BorderLayout.WEST);
+
+        pages.setOpaque(false);
+        pages.add(new HomePage(controller, this), HOME);
+        pages.add(new InstancesPage(controller, this), INSTANCES);
+        pages.add(new LogsPage(controller), LOGS);
+        pages.add(new SettingsPage(controller), SETTINGS);
+        JPanel center = new JPanel(new BorderLayout());
+        center.setBackground(Theme.WHITE);
+        center.add(pages, BorderLayout.CENTER);
+        center.add(statusBar(), BorderLayout.SOUTH);
+        root.add(center, BorderLayout.CENTER);
+        setContentPane(root);
+
+        controller.addListener(this);
+        show(HOME);
+        refreshAccount();
+        idleStatus();
+    }
+
+    private JComponent sidebar() {
+        JPanel side = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(Theme.WHITE_1);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setColor(Theme.LINE);
+                g.fillRect(getWidth() - 1, 0, 1, getHeight());
+            }
+        };
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+        side.setBorder(BorderFactory.createEmptyBorder(22, 16, 16, 17));
+        side.setPreferredSize(new Dimension(244, 100));
+
+        Logo logo = new Logo();
+        logo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        side.add(logo);
+        side.add(Box.createVerticalStrut(30));
+        JLabel menu = Ui.label(I18n.t("nav.menu"), Theme.semiBold(11f), Theme.INK_MUTED);
+        menu.setBorder(BorderFactory.createEmptyBorder(0, 6, 8, 0));
+        menu.setAlignmentX(Component.LEFT_ALIGNMENT);
+        side.add(menu);
+        addNav(side, HOME, Icons.Kind.HOME, I18n.t("nav.home"));
+        addNav(side, INSTANCES, Icons.Kind.INSTANCES, I18n.t("nav.instances"));
+        addNav(side, LOGS, Icons.Kind.LOGS, I18n.t("nav.logs"));
+        addNav(side, SETTINGS, Icons.Kind.SETTINGS, I18n.t("nav.settings"));
+        side.add(Box.createVerticalGlue());
+
+        RoundedPanel account = new RoundedPanel(new BorderLayout(12, 0), Theme.WHITE, Theme.LINE);
+        account.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        account.setAlignmentX(Component.LEFT_ALIGNMENT);
+        account.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+        account.add(new Avatar(), BorderLayout.WEST);
+        JPanel texts = Ui.transparent(null);
+        texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
+        texts.add(accountName);
+        texts.add(Box.createVerticalStrut(2));
+        texts.add(accountState);
+        account.add(texts, BorderLayout.CENTER);
+        side.add(account);
+        return side;
+    }
+
+    private void addNav(JPanel side, String page, Icons.Kind icon, String label) {
+        NavButton button = new NavButton(icon, label, () -> show(page));
+        button.setAlignmentX(Component.LEFT_ALIGNMENT);
+        nav.put(page, button);
+        side.add(button);
+        side.add(Box.createVerticalStrut(4));
+    }
+
+    private JComponent statusBar() {
+        JPanel bar = new JPanel(new BorderLayout(16, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(Theme.WHITE);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setColor(Theme.LINE);
+                g.fillRect(0, 0, getWidth(), 1);
+            }
+        };
+        bar.setBorder(BorderFactory.createEmptyBorder(12, 32, 12, 32));
+        bar.add(status, BorderLayout.CENTER);
+        JPanel right = Ui.transparent(new BorderLayout(16, 0));
+        progress.setPreferredSize(new Dimension(240, 8));
+        progress.setVisible(false);
+        JPanel progressWrap = Ui.transparent(new java.awt.GridBagLayout());
+        progressWrap.add(progress);
+        right.add(progressWrap, BorderLayout.CENTER);
+        right.add(Ui.label("v" + BuildInfo.VERSION, Theme.regular(12f), Theme.INK_MUTED), BorderLayout.EAST);
+        bar.add(right, BorderLayout.EAST);
+        return bar;
+    }
+
+    @Override
+    public void show(String page) {
+        cards.show(pages, page);
+        nav.forEach((name, button) -> button.setSelected(name.equals(page)));
+    }
+
+    @Override
+    public void newInstance() {
+        if (controller.busy()) return;
+        new NewInstanceDialog(this, controller).setVisible(true);
+    }
+
+    private void refreshAccount() {
+        if (BuildInfo.devMode()) {
+            accountName.setText(controller.settings.offlineName);
+            accountState.setText(I18n.t("account.offlineDev"));
+        } else {
+            accountName.setText(I18n.t("account.none"));
+            accountState.setText(I18n.t("account.soon"));
+        }
+    }
+
+    private void idleStatus() {
+        if (controller.gameRunning()) {
+            status.setForeground(Theme.INK);
+            status.setText(I18n.t("status.running", controller.runningInstance()));
+        } else {
+            status.setForeground(Theme.INK_MUTED);
+            status.setText(I18n.t("status.ready"));
+        }
+        progress.setVisible(false);
+    }
+
+    // ---- controller events ----------------------------------------------------------------------------------
+
+    @Override
+    public void busyChanged() {
+        if (controller.busy()) {
+            status.setForeground(Theme.INK);
+            status.setText(controller.busyLabel());
+            progress.setIndeterminate(true);
+            progress.setVisible(true);
+        } else {
+            idleStatus();
+        }
+    }
+
+    @Override
+    public void progress(String stage, long done, long total) {
+        if (!controller.busy()) return;
+        status.setForeground(Theme.INK);
+        String text = StageText.translate(stage);
+        if (total > 0) {
+            progress.setIndeterminate(false);
+            progress.setValue((int) (done * 1000 / total));
+            text += "  " + I18n.t("status.count", done, total);
+        } else {
+            progress.setIndeterminate(true);
+        }
+        status.setText(text);
+        progress.setVisible(true);
+    }
+
+    @Override
+    public void gameStateChanged() {
+        refreshAccount();
+        if (!controller.busy()) idleStatus();
+        if (controller.gameRunning() && !controller.settings.keepOpen) setState(ICONIFIED);
+    }
+
+    @Override
+    public void gameExited(int code, boolean stoppedByUser) {
+        if (getState() == ICONIFIED) setState(NORMAL);
+        if (code != 0 && !stoppedByUser) {
+            Object[] options = {I18n.t("crash.showLogs"), I18n.t("crash.close")};
+            int choice = JOptionPane.showOptionDialog(this, I18n.t("crash.text", code), I18n.t("crash.title"),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+            if (choice == 0) show(LOGS);
+        }
+    }
+
+    @Override
+    public void notice(String message, boolean warning) {
+        status.setForeground(warning ? new Color(0x92400E) : Theme.SUCCESS);
+        status.setText(StageText.translate(message));
+        if (noticeTimer != null) noticeTimer.stop();
+        noticeTimer = new Timer(7000, e -> {
+            if (!controller.busy()) idleStatus();
+        });
+        noticeTimer.setRepeats(false);
+        noticeTimer.start();
+    }
+
+    @Override
+    public void failed(String title, Throwable error) {
+        String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
+        JOptionPane.showMessageDialog(this, title + "\n\n" + message, I18n.t("error.title"), JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** Round avatar with the first letter of the account name. */
+    private final class Avatar extends JComponent {
+        Avatar() {
+            setPreferredSize(new Dimension(38, 38));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.antialias(g);
+            g.setColor(Theme.BLUE_500);
+            g.fillOval(0, 0, 38, 38);
+            String name = accountName.getText();
+            String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+            g.setFont(Theme.bold(16f));
+            g.setColor(Theme.WHITE);
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(letter, (38 - fm.stringWidth(letter)) / 2, (38 - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
+        }
+    }
+}

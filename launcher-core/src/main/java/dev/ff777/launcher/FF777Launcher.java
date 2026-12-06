@@ -60,6 +60,8 @@ public final class FF777Launcher {
         public String loaderVersion;
         public List<String> mods;
         public final List<Path> localMods = new ArrayList<>();
+        /** Mod jars that are only installed when the instance ends up on Fabric (e.g. the bundled FF777 mod). */
+        public final List<Path> fabricOnlyMods = new ArrayList<>();
         public Integer memoryMb;
     }
 
@@ -125,6 +127,9 @@ public final class FF777Launcher {
         }
         ModInstaller local = new ModInstaller(new ModrinthClient(http), downloader);
         for (Path jar : request.localMods) local.installLocal(instance, modsDir, jar, progress);
+        if (loader == LoaderType.FABRIC) {
+            for (Path jar : request.fabricOnlyMods) local.installLocal(instance, modsDir, jar, progress);
+        }
 
         instances.save(instance);
         progress.stage("Done");
