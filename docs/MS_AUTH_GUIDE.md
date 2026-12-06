@@ -13,7 +13,7 @@
 | 0단계: Azure 디렉터리 생성 | ✅ 완료 |
 | 1단계: 앱 등록 (`Frenchfries777`, 개인 계정만) | ✅ 완료 · 클라이언트 ID `ba3afbe3-9ce3-47dc-b88f-55628caa14ac` |
 | 2단계: 공용 클라이언트 흐름 허용 | ✅ 완료 · 디바이스 코드 발급 테스트 통과 |
-| 3단계: Minecraft 승인 신청 | ⏳ GitHub 저장소 공개 후 제출 예정 |
+| 3단계: Minecraft 승인 신청 | ⏳ 저장소 공개 완료(https://github.com/frenchfries777mc/FF777-Launcher) · 신청서 제출 대기 |
 | 4단계: 프로젝트 반영 | ✅ `launcher-core/src/main/resources/dev/ff777/launcher/auth.properties` |
 
 ---
@@ -109,7 +109,7 @@ FF777 런처가 "Microsoft 계정으로 로그인"을 하려면 두 가지가 �
 | Tenant ID | 1단계에서 메모한 값 |
 | 앱/제품 이름 | `FF777 Launcher` |
 | 용도 설명 | 아래 예시 문구 |
-| 웹사이트 / 저장소 | GitHub 저장소 주소 |
+| 웹사이트 / 저장소 | `https://github.com/frenchfries777mc/FF777-Launcher` |
 | 연락처 | 연락처 이메일 |
 
 **용도 설명 예시 (영어, 필요에 맞게 수정)**
@@ -120,7 +120,7 @@ FF777 런처가 "Microsoft 계정으로 로그인"을 하려면 두 가지가 �
 > It also installs Fabric and optional mods (e.g. Sodium, Iris) from Modrinth.
 > The launcher does not support playing without a purchased account in release builds, does not redistribute Minecraft files,
 > and stores refresh tokens only locally in the operating system's credential store.
-> Source code: <GitHub URL>
+> Source code: https://github.com/frenchfries777mc/FF777-Launcher
 
 **주의사항**
 - **다른 런처의 클라이언트 ID를 빌려 쓰지 마세요.** 해당 앱의 이용 조건을 어기는 것이고, 그 앱이 차단되면 FF777도 같이 막힙니다.
