@@ -3,12 +3,23 @@ package dev.ff777.core;
 import dev.ff777.core.config.ConfigStore;
 import dev.ff777.core.game.GameView;
 import dev.ff777.core.input.ClickTracker;
+import dev.ff777.core.module.BlockOutlineModule;
+import dev.ff777.core.module.CrosshairModule;
+import dev.ff777.core.module.HitboxesModule;
+import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
 import dev.ff777.core.module.ZoomModule;
+import dev.ff777.core.policy.ServerPolicyModule;
+import dev.ff777.core.policy.ServerRule;
+import dev.ff777.core.session.GameSession;
 import dev.ff777.core.render.Canvas;
 import dev.ff777.core.ui.MenuScreen;
 import dev.ff777.core.ui.ScreenHost;
 import dev.ff777.core.widget.ArmorWidget;
+import dev.ff777.core.widget.BlockCounterWidget;
+import dev.ff777.core.widget.ComboWidget;
+import dev.ff777.core.widget.CooldownWidget;
+import dev.ff777.core.widget.EffectsWidget;
 import dev.ff777.core.widget.CoordinatesWidget;
 import dev.ff777.core.widget.CpsWidget;
 import dev.ff777.core.widget.FpsWidget;
@@ -17,8 +28,16 @@ import dev.ff777.core.widget.HudLayout;
 import dev.ff777.core.widget.HudWidget;
 import dev.ff777.core.widget.KeystrokesWidget;
 import dev.ff777.core.widget.PingWidget;
+import dev.ff777.core.widget.ReachWidget;
+import dev.ff777.core.widget.SpeedWidget;
+import dev.ff777.core.widget.StatsWidget;
+import dev.ff777.core.widget.WarningsWidget;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -38,8 +57,17 @@ public final class FF777Core {
 	private final Lang lang = new Lang();
 	private final ModuleManager modules = new ModuleManager();
 	private final ClickTracker clicks = new ClickTracker();
+	private final GameSession session = new GameSession();
+	private final Notices notices = new Notices();
 	private final ZoomModule zoom;
+	private final CrosshairModule crosshair;
+	private final EffectsWidget effects;
+	private final WarningsWidget warnings;
+	private final BlockOutlineModule outline;
+	private final ServerPolicyModule policy;
 	private boolean editorOpen;
+	private String policyHost;
+	private Set<String> suspendedIds = Collections.emptySet();
 
 	private FF777Core(String version, GameView game, ScreenHost host, File configFile) {
 		this.version = version;
@@ -53,7 +81,19 @@ public final class FF777Core {
 		modules.register(new CoordinatesWidget());
 		modules.register(new KeystrokesWidget());
 		modules.register(new ArmorWidget());
+		modules.register(new StatsWidget());
+		effects = modules.register(new EffectsWidget());
+		crosshair = modules.register(new CrosshairModule());
+		modules.register(new ComboWidget());
+		modules.register(new ReachWidget());
+		modules.register(new CooldownWidget());
+		warnings = modules.register(new WarningsWidget());
+		modules.register(new HitboxesModule());
 		zoom = modules.register(new ZoomModule());
+		modules.register(new SpeedWidget());
+		modules.register(new BlockCounterWidget());
+		outline = modules.register(new BlockOutlineModule());
+		policy = modules.register(new ServerPolicyModule());
 
 		String warning = config.load(modules);
 		if (warning != null) {
@@ -102,12 +142,25 @@ public final class FF777Core {
 		return zoom;
 	}
 
+	public GameSession session() {
+		return session;
+	}
+
+	public ServerPolicyModule policy() {
+		return policy;
+	}
+
+	/** Normalized host of the current server, or null in singleplayer / outside a world. */
+	public String currentHost() {
+		return policyHost;
+	}
+
 	public void setEditorOpen(boolean editorOpen) {
 		this.editorOpen = editorOpen;
 	}
 
 	public HudContext hudContext(boolean editing) {
-		return new HudContext(game, clicks, lang(), System.nanoTime(), editing);
+		return new HudContext(game, clicks, lang(), System.nanoTime(), editing, session);
 	}
 
 	public void openMenu() {
@@ -120,6 +173,7 @@ public final class FF777Core {
 			return;
 		}
 		HudContext ctx = hudContext(false);
+		notices.render(canvas, ctx.nowNanos);
 		Map<HudWidget, int[]> layout;
 		try {
 			layout = HudLayout.compute(modules.widgets(), canvas, ctx, canvas.width(), canvas.height());
@@ -151,6 +205,112 @@ public final class FF777Core {
 		if (!screenOpen) {
 			clicks.record(button, System.nanoTime());
 		}
+	}
+
+	/** Called by the adapter once per client tick (20 per second), also on the title screen. */
+	public void onTick() {
+		HudContext ctx = hudContext(false);
+		try {
+			session.tick(game, ctx.nowNanos);
+		} catch (RuntimeException e) {
+			LOG.log(Level.WARNING, "Session tracking failed", e);
+		}
+		applyServerPolicy(ctx);
+		for (Module module : modules.all()) {
+			try {
+				module.tick(ctx);
+			} catch (RuntimeException e) {
+				module.setEnabled(false);
+				LOG.log(Level.WARNING, "Disabled module '" + module.id() + "' after an error", e);
+			}
+		}
+	}
+
+	/** Suspends the modules the server rules ask for; the player's own choices are left untouched. */
+	private void applyServerPolicy(HudContext ctx) {
+		String host = game.inWorld() ? ServerRule.normalizeHost(game.serverAddress()) : null;
+		Set<String> ids = policy.disabledOn(host);
+		policyHost = host;
+		if (ids.equals(suspendedIds)) {
+			return;
+		}
+		List<String> newlyOff = new ArrayList<String>();
+		for (Module module : modules.all()) {
+			boolean suspend = ids.contains(module.id());
+			if (suspend && !module.isSuspended() && module.isEnabled()) {
+				newlyOff.add(ctx.lang.t(module.nameKey()));
+			}
+			module.setSuspended(suspend);
+		}
+		suspendedIds = ids;
+		if (!newlyOff.isEmpty()) {
+			List<ServerRule> rules = policy.rulesFor(host);
+			String ruleName = rules.isEmpty() ? host : rules.get(0).name;
+			String origin = !rules.isEmpty() && rules.get(0).builtIn ? ctx.lang.t("policy.origin.builtin") : ctx.lang.t("policy.origin.user");
+			notices.show(ctx.lang.t("policy.notice", ruleName, origin, join(newlyOff)), ctx.nowNanos);
+		}
+	}
+
+	private static String join(List<String> parts) {
+		StringBuilder out = new StringBuilder();
+		for (String part : parts) {
+			if (out.length() > 0) {
+				out.append(", ");
+			}
+			out.append(part);
+		}
+		return out.toString();
+	}
+
+	/**
+	 * The player attacked an entity. {@code entity} is the version's own entity object; {@code distance} is
+	 * measured from the eyes to the nearest point of its hitbox. Only observed, never changed.
+	 */
+	public void onAttack(Object entity, double distance) {
+		session.onAttack(entity, distance, game.entityHurtTime(entity));
+	}
+
+	public void onBlockPlaced() {
+		session.onBlockPlaced();
+	}
+
+	public void onBlockBroken() {
+		session.onBlockBroken();
+	}
+
+	/** The game played the totem animation for the player. */
+	public void onTotemUsed() {
+		session.onTotemUsed();
+		warnings.onTotemUsed();
+	}
+
+	/**
+	 * Draws the custom crosshair centered on (cx, cy) in place of the vanilla image. Returns false when the
+	 * vanilla crosshair should be drawn instead.
+	 */
+	public boolean renderCrosshair(Canvas canvas, int cx, int cy) {
+		if (!crosshair.isActive()) {
+			return false;
+		}
+		try {
+			long now = System.nanoTime();
+			crosshair.render(canvas, cx, cy, crosshair.currentColor(session.combat.sinceHitNanos(now)));
+			return true;
+		} catch (RuntimeException e) {
+			crosshair.setEnabled(false);
+			LOG.log(Level.WARNING, "Disabled the custom crosshair after an error", e);
+			return false;
+		}
+	}
+
+	/** Whether the vanilla status effect icons should be hidden (the effects widget replaces them). */
+	public boolean hideVanillaEffects() {
+		return effects.hidesVanilla() && game.inWorld();
+	}
+
+	/** Block outline color and width multiplier, or null to keep the vanilla outline. */
+	public BlockOutlineModule blockOutline() {
+		return outline.isActive() ? outline : null;
 	}
 
 	/** Returns true when the scroll was consumed (e.g. to change zoom) and must not reach the game. */

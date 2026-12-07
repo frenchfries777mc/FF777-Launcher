@@ -4,7 +4,7 @@
 
 A Minecraft client made of two parts:
 
-- **FF777 mod**: a Fabric mod with a customizable HUD (FPS, coordinates, keystrokes, CPS, …), zoom and fair-play PvP/bridging helpers.
+- **FF777 mod**: a Fabric mod with a customizable HUD (FPS, coordinates, keystrokes, CPS, session stats, effects, …), zoom, a crosshair editor and fair-play PvP/bridging helpers.
 - **FF777 Launcher**: a one-click launcher that installs the right Java, Minecraft, Fabric, the FF777 mod and performance/graphics mods (Sodium, Lithium, Iris) for you.
 
 > Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
@@ -33,6 +33,44 @@ Requires JDK 25.
 ```bash
 ./gradlew build
 ```
+
+## FF777 mod
+
+![In-game HUD](docs/images/mod-hud.png)
+
+Press **Right Shift** in game to open the FF777 menu. Every module has an on/off switch; modules with options show a
+settings icon (or right-click the card). **Edit HUD** lets you drag widgets anywhere; positions are kept relative to
+the screen, so they survive resolution and GUI scale changes. Settings are saved in `config/ff777client.json`.
+
+| Group | Modules |
+|---|---|
+| HUD | FPS, ping, CPS, coordinates, keystrokes, armor/durability, **session stats** (play time, distance, blocks placed/broken, top/average speed, deaths), **potion effects** (icon, level, time left; can replace the vanilla icons) |
+| PvP | **crosshair** (cross, T, dot, circle, X; length, gap, thickness, color, outline; color change on a confirmed hit), **combo** counter, **reach display** (distance of your last hit), **attack cooldown** bar, **PvP warnings** (low durability, totem used and totems left), **hitboxes** (vanilla F3+B from the menu) |
+| Utility | zoom, **speedometer** (blocks per second, session best, personal record), **block counter** (blocks or arrows left, warns when running low), **block outline** (color, opacity, thickness), **server rule presets** |
+
+![Crosshair settings](docs/images/mod-crosshair.png)
+
+Everything here only *shows* what the game already tells you. A hit counts for the combo, reach display and hit color
+only when the target starts its hurt animation, which the server sends to every player; nothing changes how far you
+reach or how you attack. Speed records ignore flying, elytra, riding, knockback and teleports, so they compare fairly.
+
+**Server rule presets** turn some modules off while you play on certain servers and bring them back when you leave
+(your own choice is never changed). The built-in rules are FF777's own conservative defaults, **not statements by the
+servers**, and are kept short on purpose: for now only Hypixel, where the reach display is turned off. You can add your
+own rules in the config file:
+
+```json
+"serverpolicy": {
+  "enabled": true,
+  "settings": { "builtin": true },
+  "rules": [ { "name": "My server", "hosts": ["play.example.net"], "disable": ["reach", "combo"] } ]
+}
+```
+
+A host also matches its subdomains. Module ids: `fps`, `ping`, `cps`, `coordinates`, `keystrokes`, `armor`, `stats`,
+`effects`, `crosshair`, `combo`, `reach`, `cooldown`, `warnings`, `hitboxes`, `zoom`, `speed`, `blocks`, `outline`.
+
+![Server rule presets](docs/images/mod-server-rules.png)
 
 ## Launcher
 
@@ -113,6 +151,27 @@ FF777 Client는 두 부분으로 구성됩니다.
 - **FF777 런처**: Java, Minecraft, Fabric, FF777 모드, 최적화·그래픽 모드(Sodium, Lithium, Iris)를 버전에 맞게 자동으로 설치하고 실행하는 런처
 
 공식 Minecraft 제품이 아니며 Mojang 또는 Microsoft와 관련이 없습니다. 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
+
+### 모드
+
+게임에서 **오른쪽 Shift**를 누르면 FF777 메뉴가 열립니다. 모듈마다 켜고 끄는 스위치가 있고, 설정이 있는 모듈은 설정 아이콘을
+누르거나 카드를 우클릭하면 설정 화면이 열립니다. **HUD 편집**에서 위젯을 끌어서 옮길 수 있으며, 위치는 화면 비율로 저장되어
+해상도나 GUI 크기를 바꿔도 유지됩니다. 설정은 `config/ff777client.json`에 저장됩니다.
+
+| 분류 | 모듈 |
+|---|---|
+| HUD | FPS, 핑, CPS, 좌표, 키스트로크, 장비 내구도, **세션 통계**(플레이 시간, 이동 거리, 설치·파괴 블록, 최고·평균 속도, 사망), **포션 효과**(아이콘, 레벨, 남은 시간 · 기본 효과 아이콘 대신 표시 가능) |
+| PvP | **크로스헤어**(십자·T자·점·원·X자, 길이·간격·두께·색·테두리, 적중 시 색 변화), **콤보**, **리치 표시**(마지막 적중 거리), **공격 쿨다운** 막대, **PvP 경고**(내구도 부족, 토템 사용·남은 토템), **히트박스**(바닐라 F3+B를 메뉴에서) |
+| 유틸리티 | 줌, **속도계**(초당 블록, 세션 최고, 개인 기록), **블록 카운터**(남은 블록·화살, 부족하면 경고), **블록 테두리**(색·불투명도·두께), **서버 규칙 프리셋** |
+
+모든 기능은 게임이 이미 알려 주는 정보를 *보여 주기만* 합니다. 콤보·리치 표시·적중 색은 서버가 모든 플레이어에게 보내는
+피격 애니메이션이 대상에게 시작됐을 때만 적중으로 셉니다. 공격 방식이나 닿는 거리는 전혀 바꾸지 않습니다. 속도 기록은 비행·
+겉날개·탈것·넉백·순간이동을 빼고 재므로 공정하게 비교할 수 있습니다.
+
+**서버 규칙 프리셋**은 특정 서버에서 일부 모듈을 잠시 끄고, 서버를 나가면 다시 켭니다(직접 고른 설정은 바뀌지 않습니다).
+기본 규칙은 FF777이 정한 보수적인 기본값이며 **서버의 공식 입장이 아닙니다**. 일부러 적게 두었고, 지금은 Hypixel에서 리치 표시를
+끄는 규칙 하나뿐입니다. 설정 파일의 `serverpolicy.rules`에 직접 규칙을 추가할 수 있습니다(위 영어 설명의 예시 참고, 하위 도메인도
+함께 적용됩니다).
 
 ### 런처
 

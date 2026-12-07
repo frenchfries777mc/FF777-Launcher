@@ -1,6 +1,15 @@
 package dev.ff777.core.game;
 
-/** Read-only view of the running game, implemented by each Minecraft version adapter. */
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * View of the running game, implemented by each Minecraft version adapter.
+ * <p>Everything here is information the player can already see in vanilla (F3 screen, inventory,
+ * status effects). FF777 only presents it differently; it never reaches into other entities' hidden
+ * state or changes how the game plays. Default methods let an older adapter skip what it cannot provide
+ * yet: the features that need it then simply show nothing.
+ */
 public interface GameView {
 	int fps();
 
@@ -29,4 +38,80 @@ public interface GameView {
 
 	/** Minecraft language code, e.g. "en_us" or "ko_kr". */
 	String languageCode();
+
+	// ---- Player state (M6) ----
+
+	default boolean dead() {
+		return false;
+	}
+
+	/** Ticks left of the player's own hurt animation (10 right after taking damage, then counting down). */
+	default int hurtTime() {
+		return 0;
+	}
+
+	/** Creative/spectator flight or elytra gliding: movement that does not count for speed records. */
+	default boolean flying() {
+		return false;
+	}
+
+	default boolean riding() {
+		return false;
+	}
+
+	default boolean spectator() {
+		return false;
+	}
+
+	/** Attack strength in [0, 1] (1 = fully charged); always 1 on versions without a cooldown. */
+	default float attackCooldown() {
+		return 1f;
+	}
+
+	/** True in first person, where the crosshair is shown. */
+	default boolean firstPerson() {
+		return true;
+	}
+
+	/**
+	 * Hurt animation ticks of an entity the player attacked ({@code entity} is the handle passed to
+	 * {@code FF777Core#onAttack}), or -1 when it is gone. Every client sees this animation.
+	 */
+	default int entityHurtTime(Object entity) {
+		return -1;
+	}
+
+	/** Total number of items of {@code kind} in the player's inventory (all slots, including the off hand). */
+	default int countItems(ItemKind kind) {
+		return 0;
+	}
+
+	/** Total number of items equal to the one in the main hand, across the inventory. */
+	default int countLikeHeld() {
+		return 0;
+	}
+
+	/** Active status effects, in the order the game lists them. */
+	default List<EffectInfo> effects() {
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Address of the multiplayer server being played on as typed by the player (host[:port]), or null in
+	 * singleplayer / on the title screen.
+	 */
+	default String serverAddress() {
+		return null;
+	}
+
+	// ---- Display toggles ----
+
+	/** Whether vanilla entity hitboxes (F3+B) are shown. */
+	default boolean hitboxesShown() {
+		return false;
+	}
+
+	/** Shows or hides vanilla entity hitboxes, exactly like pressing F3+B. */
+	default void setHitboxesShown(boolean shown) {
+	}
 }

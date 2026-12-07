@@ -25,7 +25,7 @@ public final class ZoomModule extends Module {
 
 	/** Called by the adapter with the raw key state; ignored while the module is disabled. */
 	public void setHeld(boolean keyDown) {
-		boolean next = isEnabled() && keyDown;
+		boolean next = isActive() && keyDown;
 		if (held && !next) {
 			level = DEFAULT_LEVEL;
 		}

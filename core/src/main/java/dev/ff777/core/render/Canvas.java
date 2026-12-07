@@ -16,6 +16,13 @@ public interface Canvas {
 	/** Draws a 16x16 item icon. {@code itemHandle} is the version's own item stack object. */
 	void item(Object itemHandle, int x, int y);
 
+	/**
+	 * Draws a status effect icon at {@code size} x {@code size}. {@code effectHandle} is the version's own effect
+	 * object from {@code EffectInfo#handle}. Versions without effect icons draw nothing.
+	 */
+	default void effectIcon(Object effectHandle, int x, int y, int size) {
+	}
+
 	int width();
 
 	/** Restricts drawing to the given rectangle until {@link #disableClip()}. */

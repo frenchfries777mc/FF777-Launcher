@@ -3,6 +3,10 @@ package dev.ff777.client.platform;
 import dev.ff777.core.render.Canvas;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
 
 public final class McCanvas implements Canvas {
@@ -38,6 +42,14 @@ public final class McCanvas implements Canvas {
 	public void item(Object itemHandle, int x, int y) {
 		if (itemHandle instanceof ItemStack stack) {
 			graphics.item(stack, x, y);
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void effectIcon(Object effectHandle, int x, int y, int size) {
+		if (effectHandle instanceof Holder<?> holder && holder.value() instanceof MobEffect) {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite((Holder<MobEffect>) holder), x, y, size, size);
 		}
 	}
 

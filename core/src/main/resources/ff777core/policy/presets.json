@@ -1,0 +1,18 @@
+{
+	"formatVersion": 1,
+	"_about": [
+		"FF777's own conservative defaults. They are NOT statements or endorsements by these servers;",
+		"each server's own rules always come first. Every FF777 feature only displays information the",
+		"player already has, but a server may still prefer some of it hidden, so when in doubt we turn it off.",
+		"The list is kept short on purpose: rules are only added with a clear reason, never guessed.",
+		"Players can add their own rules in config/ff777client.json (modules.serverpolicy.rules)."
+	],
+	"rules": [
+		{
+			"name": "Hypixel",
+			"hosts": ["hypixel.net"],
+			"disable": ["reach"],
+			"reason": "Shows the distance to other players; Hypixel judges modifications by advantage, so FF777 stays on the safe side."
+		}
+	]
+}

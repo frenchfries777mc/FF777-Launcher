@@ -12,6 +12,14 @@ import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.input.ClickTracker;
 import dev.ff777.core.render.Canvas;
 import dev.ff777.core.widget.ArmorWidget;
+import dev.ff777.core.widget.BlockCounterWidget;
+import dev.ff777.core.widget.ComboWidget;
+import dev.ff777.core.widget.CooldownWidget;
+import dev.ff777.core.widget.EffectsWidget;
+import dev.ff777.core.widget.ReachWidget;
+import dev.ff777.core.widget.SpeedWidget;
+import dev.ff777.core.widget.StatsWidget;
+import dev.ff777.core.widget.WarningsWidget;
 import dev.ff777.core.widget.CoordinatesWidget;
 import dev.ff777.core.widget.CpsWidget;
 import dev.ff777.core.widget.FpsWidget;
@@ -138,6 +146,30 @@ class HudLayoutTest {
 		}
 		int[] armor = layout.get(widgets.get(5));
 		assertEquals(427 - HudLayout.MARGIN, armor[0] + armor[2], "armor hugs the right edge");
+	}
+
+	@Test
+	void everyWidgetFitsWhenAllAreOn() {
+		List<HudWidget> widgets = new ArrayList<HudWidget>(Arrays.asList(
+			new FpsWidget(), new PingWidget(), new CpsWidget(), new CoordinatesWidget(), new KeystrokesWidget(), new ArmorWidget(),
+			new StatsWidget(), new EffectsWidget(), new ComboWidget(), new ReachWidget(), new CooldownWidget(), new WarningsWidget(),
+			new SpeedWidget(), new BlockCounterWidget()));
+		for (HudWidget widget : widgets) {
+			widget.setEnabled(true);
+		}
+		FakeCanvas canvas = new FakeCanvas(427, 240);
+		// The editor shows every widget, even those that are empty during play.
+		HudContext ctx = new HudContext(new FakeGame(), new ClickTracker(), new Lang(), 0, true);
+		Map<HudWidget, int[]> layout = HudLayout.compute(widgets, canvas, ctx, 427, 240);
+		assertEquals(widgets.size(), layout.size());
+		List<int[]> boxes = new ArrayList<int[]>(layout.values());
+		for (int i = 0; i < boxes.size(); i++) {
+			int[] a = boxes.get(i);
+			assertTrue(a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= 427 && a[1] + a[3] <= 240, "on screen: " + Arrays.toString(a));
+			for (int j = i + 1; j < boxes.size(); j++) {
+				assertFalse(overlap(a, boxes.get(j)), Arrays.toString(a) + " overlaps " + Arrays.toString(boxes.get(j)));
+			}
+		}
 	}
 
 	@Test

@@ -40,10 +40,18 @@ public final class FF777Client implements ClientModInitializer {
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(FF777Core.MOD_ID, "hud"), (graphics, deltaTracker) -> {
 			Minecraft mc = Minecraft.getInstance();
-			if (mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) {
+			// Only the F3 screen itself hides the HUD. showDebugScreen() is also true while any debug entry is
+			// pinned (e.g. hitboxes from F3+B), which must not hide FF777.
+			if (mc.gui.hud.isHidden() || mc.debugEntries.isOverlayVisible()) {
 				return;
 			}
 			core.renderHud(new McCanvas(graphics, mc.font));
+		});
+		// The effects widget can stand in for the vanilla effect icons in the top-right corner.
+		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> (graphics, deltaTracker) -> {
+			if (!core.hideVanillaEffects()) {
+				vanilla.extractRenderState(graphics, deltaTracker);
+			}
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -53,6 +61,7 @@ public final class FF777Client implements ClientModInitializer {
 				}
 			}
 			updateSmoothCamera(mc, core);
+			core.onTick();
 		});
 	}
 

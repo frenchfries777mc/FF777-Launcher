@@ -10,6 +10,8 @@ import java.util.Map;
 public final class HudLayout {
 	public static final int MARGIN = 2;
 	public static final int GAP = 2;
+	/** Distance from the screen center to the first widget below the crosshair (clears the attack indicator). */
+	public static final int CROSSHAIR_CLEARANCE = 22;
 
 	private HudLayout() {
 	}
@@ -19,10 +21,12 @@ public final class HudLayout {
 		Map<HudWidget, int[]> out = new IdentityHashMap<HudWidget, int[]>();
 		List<HudWidget> topLeft = new ArrayList<HudWidget>();
 		List<HudWidget> rightCenter = new ArrayList<HudWidget>();
+		List<HudWidget> topRight = new ArrayList<HudWidget>();
+		List<HudWidget> belowCrosshair = new ArrayList<HudWidget>();
 		Map<HudWidget, int[]> sizes = new IdentityHashMap<HudWidget, int[]>();
 
 		for (HudWidget widget : widgets) {
-			if (!widget.isEnabled()) {
+			if (!widget.isActive()) {
 				continue;
 			}
 			int w = widget.width(canvas, ctx);
@@ -35,15 +39,28 @@ public final class HudLayout {
 				out.put(widget, new int[] {widget.x(screenWidth, w), widget.y(screenHeight, h), w, h});
 			} else if (widget.anchor() == HudWidget.Anchor.RIGHT_CENTER) {
 				rightCenter.add(widget);
+			} else if (widget.anchor() == HudWidget.Anchor.TOP_RIGHT) {
+				topRight.add(widget);
+			} else if (widget.anchor() == HudWidget.Anchor.BELOW_CROSSHAIR) {
+				belowCrosshair.add(widget);
 			} else {
 				topLeft.add(widget);
 			}
 		}
 
+		// Top-left stack: when a widget would run off the bottom, start a new column to the right.
 		int y = MARGIN;
+		int columnX = MARGIN;
+		int columnWidth = 0;
 		for (HudWidget widget : topLeft) {
 			int[] size = sizes.get(widget);
-			out.put(widget, new int[] {MARGIN, y, size[0], size[1]});
+			if (y > MARGIN && y + size[1] > screenHeight - MARGIN) {
+				columnX += columnWidth + GAP;
+				columnWidth = 0;
+				y = MARGIN;
+			}
+			out.put(widget, new int[] {columnX, y, size[0], size[1]});
+			columnWidth = Math.max(columnWidth, size[0]);
 			y += size[1] + GAP;
 		}
 
@@ -55,6 +72,20 @@ public final class HudLayout {
 		for (HudWidget widget : rightCenter) {
 			int[] size = sizes.get(widget);
 			out.put(widget, new int[] {screenWidth - MARGIN - size[0], y, size[0], size[1]});
+			y += size[1] + GAP;
+		}
+
+		y = MARGIN;
+		for (HudWidget widget : topRight) {
+			int[] size = sizes.get(widget);
+			out.put(widget, new int[] {screenWidth - MARGIN - size[0], y, size[0], size[1]});
+			y += size[1] + GAP;
+		}
+
+		y = screenHeight / 2 + CROSSHAIR_CLEARANCE;
+		for (HudWidget widget : belowCrosshair) {
+			int[] size = sizes.get(widget);
+			out.put(widget, new int[] {(screenWidth - size[0]) / 2, y, size[0], size[1]});
 			y += size[1] + GAP;
 		}
 		return out;

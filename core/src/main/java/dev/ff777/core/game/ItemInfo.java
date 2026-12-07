@@ -7,13 +7,22 @@ public final class ItemInfo {
 	public final int damage;
 	public final int maxDamage;
 	public final int count;
+	public final ItemKind kind;
+	/** Display name in the player's language (may be empty when the adapter does not provide it). */
+	public final String name;
 
 	public ItemInfo(Object handle, boolean damageable, int damage, int maxDamage, int count) {
+		this(handle, damageable, damage, maxDamage, count, ItemKind.OTHER, "");
+	}
+
+	public ItemInfo(Object handle, boolean damageable, int damage, int maxDamage, int count, ItemKind kind, String name) {
 		this.handle = handle;
 		this.damageable = damageable;
 		this.damage = damage;
 		this.maxDamage = maxDamage;
 		this.count = count;
+		this.kind = kind == null ? ItemKind.OTHER : kind;
+		this.name = name == null ? "" : name;
 	}
 
 	public int remaining() {

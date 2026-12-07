@@ -13,7 +13,11 @@ public abstract class RowsWidget extends HudWidget {
 	protected static final int COLUMN_GAP = 6;
 
 	protected RowsWidget(String id, boolean enabledByDefault, Anchor anchor) {
-		super(id, Category.HUD, enabledByDefault, anchor);
+		this(id, Category.HUD, enabledByDefault, anchor);
+	}
+
+	protected RowsWidget(String id, Category category, boolean enabledByDefault, Anchor anchor) {
+		super(id, category, enabledByDefault, anchor);
 	}
 
 	/** Adds rows as {label, value} pairs. */
@@ -27,6 +31,9 @@ public abstract class RowsWidget extends HudWidget {
 
 	@Override
 	public int width(Canvas canvas, HudContext ctx) {
+		if (collect(ctx).isEmpty()) {
+			return 0;
+		}
 		int labels = 0;
 		int values = 0;
 		for (String[] row : collect(ctx)) {
@@ -39,6 +46,9 @@ public abstract class RowsWidget extends HudWidget {
 	@Override
 	public int height(Canvas canvas, HudContext ctx) {
 		int rows = collect(ctx).size();
+		if (rows == 0) {
+			return 0;
+		}
 		return PAD * 2 + rows * canvas.lineHeight() + Math.max(0, rows - 1) * ROW_GAP - 1;
 	}
 
@@ -49,12 +59,18 @@ public abstract class RowsWidget extends HudWidget {
 		int rowY = y + PAD;
 		for (String[] row : collect(ctx)) {
 			canvas.text(row[0], x + PAD, rowY, Theme.HUD_LABEL, false);
-			canvas.text(row[1], x + w - PAD - canvas.textWidth(row[1]), rowY, Theme.HUD_VALUE, false);
+			int color = row.length > 2 ? Integer.parseInt(row[2]) : Theme.HUD_VALUE;
+			canvas.text(row[1], x + w - PAD - canvas.textWidth(row[1]), rowY, color, false);
 			rowY += canvas.lineHeight() + ROW_GAP;
 		}
 	}
 
 	protected static String[] row(String label, String value) {
 		return new String[] {label, value};
+	}
+
+	/** A row whose value is drawn in {@code argb} instead of white. */
+	protected static String[] row(String label, String value, int argb) {
+		return new String[] {label, value, String.valueOf(argb)};
 	}
 }

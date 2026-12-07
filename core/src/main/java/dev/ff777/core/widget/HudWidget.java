@@ -18,7 +18,11 @@ public abstract class HudWidget extends Module {
 		/** Stacked downwards from the top-left corner, in registration order. */
 		TOP_LEFT,
 		/** Stacked downwards, vertically centered on the right edge. */
-		RIGHT_CENTER
+		RIGHT_CENTER,
+		/** Stacked downwards from the top-right corner (where vanilla shows status effects). */
+		TOP_RIGHT,
+		/** Centered horizontally, stacked downwards starting a little below the crosshair. */
+		BELOW_CROSSHAIR
 	}
 
 	private final Anchor anchor;

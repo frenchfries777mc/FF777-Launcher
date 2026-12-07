@@ -2,6 +2,7 @@ package dev.ff777.core.ui;
 
 import dev.ff777.core.FF777Core;
 import dev.ff777.core.module.Category;
+import dev.ff777.core.module.InfoProvider;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.render.Canvas;
 import dev.ff777.core.render.Theme;
@@ -153,7 +154,7 @@ public final class MenuScreen extends UiScreen {
 			}
 			Module module = modules.get(i);
 			boolean hover = mouseInList && mx >= x && mx < x + cardWidth() && my >= y && my < y + CARD_HEIGHT;
-			card(canvas, module, x, y, cardWidth(), hover);
+			card(canvas, module, x, y, cardWidth(), hover, mx, my);
 		}
 		canvas.disableClip();
 
@@ -173,19 +174,53 @@ public final class MenuScreen extends UiScreen {
 		}
 	}
 
-	private void card(Canvas canvas, Module module, int x, int y, int w, boolean hover) {
+	private static boolean hasSettings(Module module) {
+		return !module.settings().isEmpty() || module instanceof InfoProvider;
+	}
+
+	/** Hit box of the settings icon on a card: {x, y, w, h}. */
+	private int[] gearBox(int x, int y, int w) {
+		return new int[] {x + w - 8 - 22 - 18, y + (CARD_HEIGHT - 14) / 2, 14, 14};
+	}
+
+	private void card(Canvas canvas, Module module, int x, int y, int w, boolean hover, int mx, int my) {
 		canvas.rect(x, y, w, CARD_HEIGHT, Theme.WHITE_1);
 		canvas.outline(x, y, w, CARD_HEIGHT, hover ? Theme.BLUE_300 : Theme.LINE);
-		if (module.isEnabled()) {
+		if (module.isActive()) {
 			canvas.rect(x, y, 2, CARD_HEIGHT, Theme.GOLD_500);
+		} else if (module.isSuspended() && module.isEnabled()) {
+			canvas.rect(x, y, 2, CARD_HEIGHT, Theme.INK_MUTED);
 		}
-		int textMax = w - 8 - 8 - 26;
+		boolean gear = hasSettings(module);
+		int textMax = w - 8 - 8 - 26 - (gear ? 18 : 0);
 		canvas.text(canvas.fit(core.lang().t(module.nameKey()), textMax), x + 8, y + 7, Theme.INK, false);
-		canvas.text(canvas.fit(core.lang().t(module.descriptionKey()), textMax), x + 8, y + 19, Theme.INK_MUTED, false);
+		if (module.isSuspended()) {
+			canvas.text(canvas.fit(core.lang().t("menu.suspended"), textMax), x + 8, y + 19, Theme.DANGER, false);
+		} else {
+			canvas.text(canvas.fit(core.lang().t(module.descriptionKey()), textMax), x + 8, y + 19, Theme.INK_MUTED, false);
+		}
+		if (gear) {
+			int[] g = gearBox(x, y, w);
+			boolean gearHover = mx >= g[0] && mx < g[0] + g[2] && my >= g[1] && my < g[1] + g[3];
+			settingsIcon(canvas, g[0], g[1], gearHover ? Theme.BLUE_500 : Theme.INK_MUTED, gearHover);
+		}
 		toggle(canvas, x + w - 8 - 22, y + (CARD_HEIGHT - 12) / 2, module.isEnabled());
 	}
 
-	private static void toggle(Canvas canvas, int x, int y, boolean on) {
+	/** Three slider lines: the "settings" icon, drawn with fills so it looks the same on every version. */
+	private static void settingsIcon(Canvas canvas, int x, int y, int color, boolean hover) {
+		if (hover) {
+			canvas.rect(x, y, 14, 14, Theme.withAlpha(Theme.BLUE_300, 0x40));
+		}
+		int[] knobs = {8, 4, 9};
+		for (int i = 0; i < 3; i++) {
+			int ly = y + 3 + i * 4;
+			canvas.rect(x + 2, ly, 10, 1, color);
+			canvas.rect(x + knobs[i] - 1, ly - 1, 3, 3, color);
+		}
+	}
+
+	static void toggle(Canvas canvas, int x, int y, boolean on) {
 		canvas.rect(x, y, 22, 12, on ? Theme.BLUE_500 : Theme.LINE);
 		canvas.rect(on ? x + 11 : x + 1, y + 1, 10, 10, Theme.WHITE);
 		if (!on) {
@@ -195,6 +230,15 @@ public final class MenuScreen extends UiScreen {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		if (button == 1) {
+			// Right-click a card: open its settings.
+			Module module = cardAt(mx, my);
+			if (module != null && hasSettings(module)) {
+				core.host().open(new ModuleSettingsScreen(core, module, this));
+				return true;
+			}
+			return false;
+		}
 		if (button != 0) {
 			return false;
 		}
@@ -219,13 +263,34 @@ public final class MenuScreen extends UiScreen {
 				int x = cardX(i);
 				int y = cardY(i);
 				if (mx >= x && mx < x + cardWidth() && my >= y && my < y + CARD_HEIGHT) {
-					modules.get(i).toggle();
-					core.saveConfig();
+					Module module = modules.get(i);
+					int[] g = gearBox(x, y, cardWidth());
+					if (hasSettings(module) && mx >= g[0] - 2 && mx < g[0] + g[2] + 2 && my >= g[1] - 2 && my < g[1] + g[3] + 2) {
+						core.host().open(new ModuleSettingsScreen(core, module, this));
+					} else {
+						module.toggle();
+						core.saveConfig();
+					}
 					return true;
 				}
 			}
 		}
 		return false;
+	}
+
+	private Module cardAt(double mx, double my) {
+		if (my < listTop() || my >= listBottom()) {
+			return null;
+		}
+		List<Module> modules = visibleModules();
+		for (int i = 0; i < modules.size(); i++) {
+			int x = cardX(i);
+			int y = cardY(i);
+			if (mx >= x && mx < x + cardWidth() && my >= y && my < y + CARD_HEIGHT) {
+				return modules.get(i);
+			}
+		}
+		return null;
 	}
 
 	@Override

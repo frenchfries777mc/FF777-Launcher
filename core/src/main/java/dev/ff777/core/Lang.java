@@ -32,6 +32,16 @@ public final class Lang {
 		return value != null ? value : key;
 	}
 
+	/** True when {@code key} has a translation in the current language or in English. */
+	public boolean has(String key) {
+		return tables.get(code).getProperty(key) != null || tables.get(FALLBACK).getProperty(key) != null;
+	}
+
+	/** Translates {@code key}, or {@code fallbackKey} when {@code key} has no translation. */
+	public String tOr(String key, String fallbackKey) {
+		return has(key) ? t(key) : t(fallbackKey);
+	}
+
 	public String t(String key, Object... args) {
 		return String.format(t(key), args);
 	}
