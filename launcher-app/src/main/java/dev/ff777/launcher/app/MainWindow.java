@@ -2,6 +2,7 @@ package dev.ff777.launcher.app;
 
 import dev.ff777.launcher.BuildInfo;
 import dev.ff777.launcher.app.pages.HomePage;
+import dev.ff777.launcher.app.pages.ContentPage;
 import dev.ff777.launcher.app.pages.InstancesPage;
 import dev.ff777.launcher.app.pages.LogsPage;
 import dev.ff777.launcher.app.pages.SettingsPage;
@@ -47,6 +48,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     private final JLabel accountName = Ui.label("", Theme.semiBold(14f), Theme.INK);
     private final JLabel accountState = Ui.label("", Theme.regular(12f), Theme.INK_MUTED);
     private Timer noticeTimer;
+    private ContentPage contentPage;
 
     public MainWindow(AppController controller) {
         super("FF777 Launcher");
@@ -64,6 +66,8 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         pages.setOpaque(false);
         pages.add(new HomePage(controller, this), HOME);
         pages.add(new InstancesPage(controller, this), INSTANCES);
+        contentPage = new ContentPage(controller, this);
+        pages.add(contentPage, CONTENT);
         pages.add(new LogsPage(controller), LOGS);
         pages.add(new SettingsPage(controller, this), SETTINGS);
         JPanel center = new JPanel(new BorderLayout());
@@ -103,6 +107,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         side.add(menu);
         addNav(side, HOME, Icons.Kind.HOME, I18n.t("nav.home"));
         addNav(side, INSTANCES, Icons.Kind.INSTANCES, I18n.t("nav.instances"));
+        addNav(side, CONTENT, Icons.Kind.CONTENT, I18n.t("nav.content"));
         addNav(side, LOGS, Icons.Kind.LOGS, I18n.t("nav.logs"));
         addNav(side, SETTINGS, Icons.Kind.SETTINGS, I18n.t("nav.settings"));
         side.add(Box.createVerticalGlue());
@@ -167,6 +172,24 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     public void show(String page) {
         cards.show(pages, page);
         nav.forEach((name, button) -> button.setSelected(name.equals(page)));
+        if (page.equals(CONTENT)) contentPage.opened();
+    }
+
+    @Override
+    public void presets(dev.ff777.launcher.instance.Instance instance) {
+        PresetDialog.show(this, controller, instance);
+    }
+
+    @Override
+    public void showContent(dev.ff777.launcher.mods.ContentType type, boolean installed, boolean checkUpdates) {
+        cards.show(pages, CONTENT);
+        nav.forEach((name, button) -> button.setSelected(name.equals(CONTENT)));
+    }
+
+    @Override
+    public void crashed(String instance, dev.ff777.launcher.crash.CrashReport report) {
+        if (getState() == ICONIFIED) setState(NORMAL);
+        CrashDialog.show(this, controller, this, instance, report);
     }
 
     @Override
@@ -295,12 +318,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     @Override
     public void gameExited(int code, boolean stoppedByUser) {
         if (getState() == ICONIFIED) setState(NORMAL);
-        if (code != 0 && !stoppedByUser) {
-            Object[] options = {I18n.t("crash.showLogs"), I18n.t("crash.close")};
-            int choice = JOptionPane.showOptionDialog(this, I18n.t("crash.text", code), I18n.t("crash.title"),
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
-            if (choice == 0) show(LOGS);
-        }
+        // A crash opens the crash helper once the logs are read (see crashed).
     }
 
     @Override

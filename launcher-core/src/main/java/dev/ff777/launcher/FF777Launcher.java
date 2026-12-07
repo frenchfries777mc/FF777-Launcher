@@ -10,6 +10,7 @@ import dev.ff777.launcher.launch.Account;
 import dev.ff777.launcher.launch.LaunchCommand;
 import dev.ff777.launcher.launch.LaunchCommandBuilder;
 import dev.ff777.launcher.launch.LaunchOptions;
+import dev.ff777.launcher.mods.ContentManager;
 import dev.ff777.launcher.mods.ModInstaller;
 import dev.ff777.launcher.mods.ModrinthClient;
 import dev.ff777.launcher.util.Downloader;
@@ -50,6 +51,16 @@ public final class FF777Launcher {
         this.instances = new InstanceStore(home);
         this.http = new Http(BuildInfo.userAgent());
         this.downloader = new Downloader(http, 16);
+    }
+
+    /** Mods, shader packs and resource packs of instances, from Modrinth. */
+    public ContentManager content() {
+        return new ContentManager(instances, new ModrinthClient(http), downloader);
+    }
+
+    /** Client jar of an instance's Minecraft version (for option formats). */
+    public Path clientJar(Instance instance) {
+        return home.versions().resolve(instance.gameVersion).resolve(instance.gameVersion + ".jar");
     }
 
     public VersionManifest manifest() throws IOException {

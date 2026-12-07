@@ -6,6 +6,14 @@ import dev.ff777.launcher.auth.AccountManager;
 import dev.ff777.launcher.auth.AuthException;
 import dev.ff777.launcher.auth.DeviceCode;
 import dev.ff777.launcher.auth.MinecraftLogin;
+import dev.ff777.launcher.app.ui.RemoteImages;
+import dev.ff777.launcher.crash.CrashAnalyzer;
+import dev.ff777.launcher.crash.CrashReport;
+import dev.ff777.launcher.mods.ContentManager;
+import dev.ff777.launcher.mods.ContentType;
+import dev.ff777.launcher.perf.PerformancePreset;
+import dev.ff777.launcher.perf.PresetApplier;
+import dev.ff777.launcher.perf.SystemInfo;
 import dev.ff777.launcher.util.Hashing;
 import dev.ff777.launcher.instance.Instance;
 import dev.ff777.launcher.launch.Account;
@@ -73,6 +81,28 @@ public final class AppController {
         /** Playing needs a Microsoft sign-in first; {@code reason} explains why when it is not the first time. */
         default void signInRequired(String reason) {
         }
+
+        /** Mods, shader packs, resource packs or settings of an instance changed on disk. */
+        default void contentChanged(String instance) {
+        }
+
+        /** The game stopped with an error; {@code report} says what the crash helper found. */
+        default void crashed(String instance, CrashReport report) {
+        }
+
+        /** Another page asked to show a kind of content (e.g. the crash helper asking for mod updates). */
+        default void showContent(ContentType type, boolean installed, boolean checkUpdates) {
+        }
+    }
+
+    /** Work on files or the network that may fail. */
+    public interface IoCall<T> {
+        T call() throws Exception;
+    }
+
+    /** A change to an instance, run with a fresh copy of it loaded from disk. */
+    public interface InstanceCall<T> {
+        T call(Instance instance) throws Exception;
     }
 
     /** Which account the next game starts with. */
@@ -108,6 +138,19 @@ public final class AppController {
     private String runningInstance;
     private boolean stopRequested;
     private VersionManifest manifest;
+    private final ContentManager content;
+    private final RemoteImages images;
+    /** Searches and other read-only network work, so they never wait behind an install. */
+    private final ExecutorService lookups = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "ff777-lookups");
+        t.setDaemon(true);
+        return t;
+    });
+    private SystemInfo systemInfo;
+    private final List<Consumer<SystemInfo>> systemInfoWaiters = new ArrayList<>();
+    /** The latest lines of the running game, for the crash helper. */
+    private final java.util.ArrayDeque<String> gameLines = new java.util.ArrayDeque<>();
+    private static final int GAME_LINES = 4000;
     private final Map<String, BufferedImage> faces = new HashMap<>();
     private final Set<String> facesLoading = new HashSet<>();
     private final ExecutorService skins = Executors.newSingleThreadExecutor(r -> {
@@ -121,6 +164,8 @@ public final class AppController {
         this.accounts = accounts;
         this.settings = settings;
         this.settingsFile = settingsFile;
+        this.content = launcher.content();
+        this.images = new RemoteImages(launcher.http(), launcher.home.cache().resolve("modrinth-images"));
         // Game output arrives on a reader thread; hand it to the UI in batches to keep the window responsive.
         Timer drain = new Timer(120, e -> {
             if (output.isEmpty()) return;
@@ -239,6 +284,7 @@ public final class AppController {
                 Path bundled = BundledMods.extract(gameVersion, launcher.home.cache().resolve("bundled-mods"));
                 if (bundled != null) request.fabricOnlyMods.add(bundled);
                 Instance instance = launcher.install(request, uiProgress());
+                applyFirstPreset(instance);
                 SwingUtilities.invokeLater(() -> {
                     setBusy(null);
                     settings.selectedInstance = instance.name;
@@ -275,6 +321,182 @@ public final class AppController {
             saveSettings();
         }
         reloadInstances();
+    }
+
+    // ---- content, presets, computer -------------------------------------------------------------------------
+
+    public ContentManager content() {
+        return content;
+    }
+
+    public RemoteImages images() {
+        return images;
+    }
+
+    /** True unless the game of this instance is running (its files are in use and its settings would be overwritten). */
+    public boolean canChange(Instance instance) {
+        return instance != null && !instance.name.equals(runningInstance);
+    }
+
+    /** Read-only work in the background (searches, update checks); the callbacks run on the Swing thread. */
+    public <T> void lookup(IoCall<T> call, Consumer<T> onDone, Consumer<Exception> onError) {
+        lookups.submit(() -> {
+            try {
+                T result = call.call();
+                SwingUtilities.invokeLater(() -> onDone.accept(result));
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> onError.accept(e));
+            }
+        });
+    }
+
+    /**
+     * Changes an instance's files on the install thread, so changes never overlap with an install or repair. With a
+     * {@code busyLabel} the status bar shows progress and other installs wait; quick changes pass null.
+     */
+    public <T> void change(Instance instance, String busyLabel, InstanceCall<T> call, Consumer<T> onDone, String errorTitle) {
+        if (instance == null || !canChange(instance)) return;
+        if (busyLabel != null) {
+            if (busy()) return;
+            setBusy(busyLabel);
+        }
+        String name = instance.name;
+        worker.submit(() -> {
+            try {
+                T result = call.call(launcher.instances.load(name));
+                SwingUtilities.invokeLater(() -> {
+                    if (busyLabel != null) setBusy(null);
+                    reloadInstances();
+                    for (Listener l : listeners) l.contentChanged(name);
+                    if (onDone != null) onDone.accept(result);
+                });
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    if (busyLabel != null) setBusy(null);
+                    reloadInstances();
+                    for (Listener l : listeners) l.contentChanged(name);
+                    fail(errorTitle, e);
+                });
+            }
+        });
+    }
+
+    /** Adds a Modrinth project (and what it needs) to the instance. */
+    public void installContent(Instance instance, ContentType type, String projectId, String title, Runnable onDone) {
+        change(instance, I18n.t("status.adding", title), i -> content.install(i, type, projectId, title, uiProgress()),
+                written -> {
+                    for (Listener l : listeners) l.notice(I18n.t("notice.added", title, instance.name), false);
+                    if (onDone != null) onDone.run();
+                }, I18n.t("error.add", title));
+    }
+
+    /** Replaces files with their newer Modrinth versions, keeping each one on or off as it was. */
+    public void updateContent(Instance instance, ContentType type, List<ContentManager.Update> updates, Runnable onDone) {
+        if (updates.isEmpty()) return;
+        change(instance, I18n.t("status.updating", updates.size()), i -> {
+            content.update(i, type, updates, gameInfo(i), uiProgress());
+            return null;
+        }, x -> {
+            for (Listener l : listeners) l.notice(I18n.t("notice.updated", updates.size(), instance.name), false);
+            if (onDone != null) onDone.run();
+        }, I18n.t("error.update"));
+    }
+
+    public PresetApplier.GameInfo gameInfo(Instance instance) {
+        return PresetApplier.GameInfo.read(instance.gameVersion, launcher.clientJar(instance));
+    }
+
+    public void applyPreset(Instance instance, PerformancePreset preset, Consumer<PresetApplier.Result> onDone) {
+        change(instance, null, i -> {
+            PresetApplier.Result r = PresetApplier.apply(launcher.instances.gameDir(i), gameInfo(i), preset);
+            i.preset = preset.id();
+            launcher.instances.save(i);
+            return r;
+        }, r -> {
+            for (Listener l : listeners) {
+                l.notice(I18n.t(r.shadersTurnedOff() ? "notice.presetShadersOff" : "notice.preset",
+                        I18n.t("preset." + preset.id()), instance.name), false);
+            }
+            if (onDone != null) onDone.accept(r);
+        }, I18n.t("error.preset"));
+    }
+
+    public void setMemory(Instance instance, int memoryMb, Runnable onDone) {
+        change(instance, null, i -> {
+            i.memoryMb = memoryMb;
+            launcher.instances.save(i);
+            return null;
+        }, x -> {
+            if (onDone != null) onDone.run();
+        }, I18n.t("error.settings"));
+    }
+
+    /** Shows a short confirmation in the status bar. */
+    public void notice(String message) {
+        for (Listener l : listeners) l.notice(message, false);
+    }
+
+    /** Asks the content page to show a kind of content (used by the crash helper and the home page). */
+    public void requestContent(ContentType type, boolean installed, boolean checkUpdates) {
+        for (Listener l : listeners) l.showContent(type, installed, checkUpdates);
+    }
+
+    /** The computer's memory and graphics card; detected once in the background (it may run a system tool). */
+    public void systemInfo(Consumer<SystemInfo> callback) {
+        if (systemInfo != null) {
+            callback.accept(systemInfo);
+            return;
+        }
+        systemInfoWaiters.add(callback);
+        if (systemInfoWaiters.size() > 1) return;
+        lookups.submit(() -> {
+            SystemInfo info = detectSystem();
+            SwingUtilities.invokeLater(() -> {
+                systemInfo = info;
+                List<Consumer<SystemInfo>> waiters = new ArrayList<>(systemInfoWaiters);
+                systemInfoWaiters.clear();
+                waiters.forEach(w -> w.accept(info));
+            });
+        });
+    }
+
+    private SystemInfo detectSystem() {
+        List<Path> logs = new ArrayList<>();
+        try {
+            for (String name : launcher.instances.names()) {
+                Path log = launcher.instances.gameDir(launcher.instances.load(name)).resolve("logs").resolve("latest.log");
+                if (Files.isRegularFile(log)) logs.add(log);
+            }
+        } catch (IOException e) {
+            // Detect without logs.
+        }
+        // The most recently played game names the graphics card the player uses now.
+        logs.sort((a, b) -> Long.compare(modified(b), modified(a)));
+        return SystemInfo.detect(launcher.os, logs);
+    }
+
+    private static long modified(Path p) {
+        try {
+            return Files.getLastModifiedTime(p).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /** A new game folder starts with the preset that suits this computer (runs on the install thread). */
+    private void applyFirstPreset(Instance instance) {
+        Path gameDir = launcher.instances.gameDir(instance);
+        if (Files.exists(gameDir.resolve("options.txt"))) return;
+        try {
+            SystemInfo info = systemInfo != null ? systemInfo : detectSystem();
+            PerformancePreset preset = info.recommendedPreset();
+            PresetApplier.apply(gameDir, gameInfo(instance), preset);
+            instance.preset = preset.id();
+            launcher.instances.save(instance);
+            output.add("[FF777] " + I18n.t("log.preset", I18n.t("preset." + preset.id())));
+        } catch (IOException | RuntimeException e) {
+            // The game creates its own settings; the preset can still be chosen later.
+        }
     }
 
     // ---- play -----------------------------------------------------------------------------------------------
@@ -435,7 +657,17 @@ public final class AppController {
                 options.server = server;
                 LaunchCommand command = launcher.prepareLaunch(instance.name, account, options, uiProgress());
                 output.add("[FF777] " + I18n.t("log.starting", instance.name, account.name()));
-                GameProcess process = GameProcess.start(command, output::add);
+                synchronized (gameLines) {
+                    gameLines.clear();
+                }
+                long startedAt = System.currentTimeMillis();
+                GameProcess process = GameProcess.start(command, line -> {
+                    output.add(line);
+                    synchronized (gameLines) {
+                        if (gameLines.size() >= GAME_LINES) gameLines.removeFirst();
+                        gameLines.addLast(line);
+                    }
+                });
                 SwingUtilities.invokeLater(() -> {
                     game = process;
                     runningInstance = instance.name;
@@ -443,15 +675,10 @@ public final class AppController {
                     setBusy(null);
                     for (Listener l : listeners) l.gameStateChanged();
                 });
-                int code = process.waitFor();
-                output.add("[FF777] " + I18n.t("log.exited", code));
-                SwingUtilities.invokeLater(() -> {
-                    boolean byUser = stopRequested;
-                    game = null;
-                    runningInstance = null;
-                    for (Listener l : listeners) l.gameStateChanged();
-                    for (Listener l : listeners) l.gameExited(code, byUser);
-                });
+                // Wait on a thread of its own: installs and changes to other instances go on while the game runs.
+                Thread waiter = new Thread(() -> awaitGame(process, instance, startedAt), "ff777-game-wait");
+                waiter.setDaemon(true);
+                waiter.start();
             } catch (AuthException e) {
                 SwingUtilities.invokeLater(() -> {
                     setBusy(null);
@@ -467,6 +694,40 @@ public final class AppController {
                     fail(I18n.t("error.launch", instance.name), e);
                 });
             }
+        });
+    }
+
+    /** Runs on the game's own waiting thread: reports the exit and, after an error, what the crash helper found. */
+    private void awaitGame(GameProcess process, Instance instance, long startedAt) {
+        int code;
+        try {
+            code = process.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        output.add("[FF777] " + I18n.t("log.exited", code));
+        boolean[] byUser = new boolean[1];
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                byUser[0] = stopRequested;
+                game = null;
+                runningInstance = null;
+                for (Listener l : listeners) l.gameStateChanged();
+                for (Listener l : listeners) l.gameExited(code, byUser[0]);
+            });
+        } catch (Exception e) {
+            return;
+        }
+        if (code == 0 || byUser[0]) return;
+        List<String> lines;
+        synchronized (gameLines) {
+            lines = new ArrayList<>(gameLines);
+        }
+        CrashReport report = CrashAnalyzer.analyze(launcher.instances.gameDir(instance), startedAt, lines, code,
+                instance.memoryMb);
+        SwingUtilities.invokeLater(() -> {
+            for (Listener l : listeners) l.crashed(instance.name, report);
         });
     }
 

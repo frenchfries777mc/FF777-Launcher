@@ -9,7 +9,7 @@ import java.util.Set;
 
 /** Minimal parser: positionals, {@code --key value} (repeatable), {@code --key=value} and boolean {@code --flag}. */
 final class CliArgs {
-    private static final Set<String> FLAGS = Set.of("help", "dry-run", "snapshots", "all");
+    private static final Set<String> FLAGS = Set.of("help", "dry-run", "snapshots", "all", "updates");
 
     private final List<String> positional = new ArrayList<>();
     private final Map<String, List<String>> options = new HashMap<>();
@@ -45,6 +45,10 @@ final class CliArgs {
 
     String positional(int index) {
         return index < positional.size() ? positional.get(index) : null;
+    }
+
+    List<String> positionals() {
+        return positional;
     }
 
     String option(String key) {

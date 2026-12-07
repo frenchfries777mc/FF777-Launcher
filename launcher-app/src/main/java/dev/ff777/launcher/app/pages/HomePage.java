@@ -11,6 +11,8 @@ import dev.ff777.launcher.app.ui.RoundedPanel;
 import dev.ff777.launcher.app.ui.Theme;
 import dev.ff777.launcher.app.ui.Ui;
 import dev.ff777.launcher.instance.Instance;
+import dev.ff777.launcher.mods.ContentManager;
+import dev.ff777.launcher.mods.ContentType;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -217,13 +219,17 @@ public final class HomePage extends JPanel implements AppController.Listener {
             cards.add(card(Theme.BLUE_500, I18n.t("card.performance"),
                     perf ? join(selected, "sodium", "Sodium", "lithium", "Lithium") : I18n.t("card.off"),
                     I18n.t("card.performance.desc"), null));
-            FButton shaders = new FButton(I18n.t("card.graphics.open"), Icons.of(Icons.Kind.FOLDER, 16, Theme.BLUE_500), FButton.Style.SUBTLE);
+            FButton shaders = new FButton(I18n.t("card.graphics.find"), Icons.of(Icons.Kind.SEARCH, 16, Theme.BLUE_500), FButton.Style.SUBTLE);
             shaders.setForeground(Theme.BLUE_700);
             shaders.setMargin(new java.awt.Insets(0, 2, 0, 10)); // line the icon up with the card text
-            shaders.addActionListener(e -> Ui.openFolder(controller.launcher.instances.gameDir(selected).resolve("shaderpacks")));
+            shaders.addActionListener(e -> {
+                nav.show(Navigator.CONTENT);
+                controller.requestContent(ContentType.SHADER, false, false);
+            });
             boolean iris = selected.hasModFile("iris");
+            boolean shadersPossible = ContentManager.unsupported(selected, ContentType.SHADER) == null;
             cards.add(card(Theme.GOLD_500, I18n.t("card.graphics"), iris ? I18n.t("card.graphics.on") : I18n.t("card.off"),
-                    I18n.t("card.graphics.desc"), iris ? shaders : null));
+                    I18n.t("card.graphics.desc"), shadersPossible ? shaders : null));
             cards.add(card(Theme.BLUE_900, I18n.t("card.ff777"),
                     ff777 ? I18n.t("card.ff777.on") : I18n.t("card.ff777.soon"),
                     ff777 ? I18n.t("card.ff777.desc") : I18n.t("card.ff777.soonDesc"), null));
@@ -235,6 +241,11 @@ public final class HomePage extends JPanel implements AppController.Listener {
             repair.addActionListener(e -> controller.repair(selected));
             FButton logs = new FButton(I18n.t("action.logs"), Icons.of(Icons.Kind.LOGS, 16, Theme.INK_MUTED), FButton.Style.GHOST);
             logs.addActionListener(e -> nav.show(Navigator.LOGS));
+            FButton presets = new FButton(I18n.t("action.presets"), Icons.of(Icons.Kind.GAUGE, 16, Theme.INK_MUTED), FButton.Style.GHOST);
+            presets.setEnabled(!thisRunning);
+            presets.addActionListener(e -> nav.presets(selected));
+            actions.add(presets);
+            actions.add(Box.createHorizontalStrut(10));
             actions.add(folder);
             actions.add(Box.createHorizontalStrut(10));
             actions.add(repair);

@@ -10,6 +10,7 @@ import dev.ff777.launcher.app.ui.RoundedPanel;
 import dev.ff777.launcher.app.ui.Theme;
 import dev.ff777.launcher.app.ui.Ui;
 import dev.ff777.launcher.instance.Instance;
+import dev.ff777.launcher.mods.ContentType;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -159,6 +160,15 @@ public final class InstancesPage extends JPanel implements AppController.Listene
             controller.select(instance.name);
             nav.show(Navigator.HOME);
         });
+        JMenuItem content = new JMenuItem(I18n.t("instances.content"));
+        content.addActionListener(e -> {
+            controller.select(instance.name);
+            nav.show(Navigator.CONTENT);
+            controller.requestContent(ContentType.MOD, true, false);
+        });
+        JMenuItem presets = new JMenuItem(I18n.t("action.presets"));
+        presets.setEnabled(!running);
+        presets.addActionListener(e -> nav.presets(instance));
         JMenuItem folder = new JMenuItem(I18n.t("action.openFolder"));
         folder.addActionListener(e -> Ui.openFolder(controller.launcher.instances.gameDir(instance)));
         JMenuItem repair = new JMenuItem(I18n.t("action.repair"));
@@ -173,6 +183,9 @@ public final class InstancesPage extends JPanel implements AppController.Listene
             if (answer == JOptionPane.OK_OPTION) controller.delete(instance);
         });
         menu.add(select);
+        menu.add(content);
+        menu.add(presets);
+        menu.addSeparator();
         menu.add(folder);
         menu.add(repair);
         menu.addSeparator();

@@ -6,7 +6,16 @@ import dev.ff777.launcher.LauncherHome;
 import dev.ff777.launcher.auth.AccountManager;
 import dev.ff777.launcher.auth.AuthException;
 import dev.ff777.launcher.auth.DeviceCode;
+import dev.ff777.launcher.crash.CrashAnalyzer;
+import dev.ff777.launcher.crash.CrashReport;
 import dev.ff777.launcher.instance.Instance;
+import dev.ff777.launcher.mods.ContentManager;
+import dev.ff777.launcher.mods.ContentType;
+import dev.ff777.launcher.mods.ModrinthClient;
+import dev.ff777.launcher.mods.ShaderGrade;
+import dev.ff777.launcher.perf.PerformancePreset;
+import dev.ff777.launcher.perf.PresetApplier;
+import dev.ff777.launcher.perf.SystemInfo;
 import dev.ff777.launcher.launch.Account;
 import dev.ff777.launcher.launch.GameProcess;
 import dev.ff777.launcher.launch.LaunchCommand;
@@ -88,6 +97,18 @@ public final class Main {
                 return listAccounts(accounts(home, os), args);
             case "logout":
                 return logout(accounts(home, os), args);
+            case "search":
+                return search(launcher, args);
+            case "add":
+                return add(launcher, args);
+            case "content":
+                return content(launcher, args);
+            case "preset":
+                return preset(launcher, args);
+            case "crash":
+                return crash(launcher, args);
+            case "sysinfo":
+                return sysinfo(launcher);
             default:
                 throw new IllegalArgumentException("Unknown command: " + command + " (try: ff777 help)");
         }
@@ -255,6 +276,106 @@ public final class Main {
         return exit == 0 ? 0 : 1;
     }
 
+    private static ContentType typeOption(CliArgs args) {
+        String t = args.option("type");
+        if (t == null) return ContentType.MOD;
+        ContentType type = ContentType.byModrinthType(t.replace("-", "").replace("_", "").toLowerCase(java.util.Locale.ROOT));
+        if (type == null) throw new IllegalArgumentException("--type must be mod, shader or resourcepack: " + t);
+        return type;
+    }
+
+    private static int search(FF777Launcher launcher, CliArgs args) throws IOException {
+        ContentType type = typeOption(args);
+        String gameVersion = args.option("version");
+        String loader = null;
+        if (args.option("instance") != null) {
+            Instance instance = launcher.instances.load(args.option("instance"));
+            gameVersion = instance.gameVersion;
+            loader = ContentManager.searchLoader(instance, type);
+        } else if (type == ContentType.MOD) {
+            loader = "fabric";
+        } else if (type == ContentType.SHADER) {
+            loader = "iris";
+        }
+        String text = String.join(" ", args.positionals().subList(Math.min(1, args.positionals().size()), args.positionals().size()));
+        ModrinthClient.SearchPage page = launcher.content().modrinth().search(new ModrinthClient.SearchQuery(text, type,
+                gameVersion, loader, ModrinthClient.Sort.RELEVANCE, 0, 15));
+        for (ModrinthClient.SearchHit hit : page.hits()) {
+            String extra = "";
+            ShaderGrade.Range grade = hit.shaderGrade();
+            if (type == ContentType.SHADER && grade.known()) extra = "  [" + grade.lightest().tag + "-" + grade.heaviest().tag + "]";
+            if (type == ContentType.RESOURCE_PACK && hit.resolution() != null) extra = "  [" + hit.resolution() + "]";
+            OUT.printf("  %-28s %10d downloads  %s%s%n", hit.slug(), hit.downloads(), hit.title(), extra);
+        }
+        OUT.println(page.total() + " results");
+        return 0;
+    }
+
+    private static int add(FF777Launcher launcher, CliArgs args) throws IOException {
+        Instance instance = launcher.instances.load(require(args.positional(1), "instance name"));
+        String project = require(args.positional(2), "Modrinth project (slug or id)");
+        ContentType type = typeOption(args);
+        List<ModrinthClient.ModVersion> written = launcher.content().install(instance, type, project, null, new ConsoleProgress());
+        for (ModrinthClient.ModVersion v : written) OUT.println("  added " + v.fileName() + " (" + v.versionNumber() + ")");
+        return 0;
+    }
+
+    private static int content(FF777Launcher launcher, CliArgs args) throws IOException {
+        Instance instance = launcher.instances.load(require(args.positional(1), "instance name"));
+        ContentType type = typeOption(args);
+        ContentManager manager = launcher.content();
+        ContentManager.UpdateCheck check = args.flag("updates") ? manager.checkUpdates(instance, type) : null;
+        for (ContentManager.Entry e : manager.list(instance, type)) {
+            String state = e.active() ? "on " : "off";
+            String update = "";
+            if (check != null && check.updates().containsKey(e.fileName())) {
+                update = "  -> " + check.updates().get(e.fileName()).latest().versionNumber();
+            }
+            OUT.printf("  [%s] %-34s %-18s %s%s%n", state, e.title(), e.version() == null ? "" : e.version(), e.fileName(), update);
+        }
+        if (check != null) OUT.println(check.updates().size() + " updates, " + check.known().size() + " files known to Modrinth");
+        return 0;
+    }
+
+    private static int preset(FF777Launcher launcher, CliArgs args) throws IOException {
+        Instance instance = launcher.instances.load(require(args.positional(1), "instance name"));
+        PerformancePreset preset = PerformancePreset.byId(require(args.positional(2), "preset (low, balanced, high)"));
+        if (preset == null) throw new IllegalArgumentException("Preset must be low, balanced or high");
+        PresetApplier.GameInfo game = PresetApplier.GameInfo.read(instance.gameVersion, launcher.clientJar(instance));
+        PresetApplier.Result r = PresetApplier.apply(launcher.instances.gameDir(instance), game, preset);
+        instance.preset = preset.id();
+        launcher.instances.save(instance);
+        OUT.println("Applied " + preset.id() + ": " + String.join(", ", r.optionKeys())
+                + (r.sodiumChanged() ? "; Sodium settings" : "") + (r.shadersTurnedOff() ? "; shaders turned off" : ""));
+        return 0;
+    }
+
+    private static int crash(FF777Launcher launcher, CliArgs args) throws IOException {
+        Instance instance = launcher.instances.load(require(args.positional(1), "instance name"));
+        CrashReport report = CrashAnalyzer.analyze(launcher.instances.gameDir(instance), 0, List.of(), 1, instance.memoryMb);
+        if (report.crashReport() != null) OUT.println("Crash report: " + report.crashReport());
+        for (CrashReport.Finding f : report.findings()) {
+            OUT.println("  " + f.kind() + (f.mods().isEmpty() ? "" : " " + f.mods().stream()
+                    .map(m -> m.name() + (m.fileName() != null ? " (" + m.fileName() + ")" : "")).toList()));
+            if (f.evidence() != null) OUT.println("    " + f.evidence());
+            for (CrashReport.Action a : f.actions()) OUT.println("    fix: " + a.type() + (a.target() != null ? " " + a.target() : ""));
+        }
+        return 0;
+    }
+
+    private static int sysinfo(FF777Launcher launcher) throws IOException {
+        List<java.nio.file.Path> logs = new ArrayList<>();
+        for (String name : launcher.instances.names()) {
+            logs.add(launcher.instances.gameDir(launcher.instances.load(name)).resolve("logs").resolve("latest.log"));
+        }
+        SystemInfo info = SystemInfo.detect(launcher.os, logs);
+        OUT.println("Memory: " + info.memoryMb() + " MiB, cores: " + info.cores());
+        OUT.println("Graphics: " + (info.gpu() == null ? "unknown" : info.gpu()) + " (" + info.tier() + ")");
+        OUT.println("Recommended preset: " + info.recommendedPreset().id()
+                + ", shaders up to: " + (info.maxShaderGrade() == null ? "none" : info.maxShaderGrade().tag));
+        return 0;
+    }
+
     private static Integer intOption(CliArgs args, String key) {
         String v = args.option(key);
         if (v == null) return null;
@@ -284,6 +405,12 @@ public final class Main {
         OUT.println("  ff777 logout <name>");
         OUT.println("  ff777 launch <instance> [--account <name>] [--server host[:port]] [--memory <MiB>] [--width <w> --height <h>] [--dry-run]");
         if (BuildInfo.devMode()) OUT.println("               [--offline <name>]   development builds only");
+        OUT.println("  ff777 search <words> [--type mod|shader|resourcepack] [--instance <name> | --version <id>]");
+        OUT.println("  ff777 add <instance> <modrinth-project> [--type mod|shader|resourcepack]");
+        OUT.println("  ff777 content <instance> [--type mod|shader|resourcepack] [--updates]");
+        OUT.println("  ff777 preset <instance> low|balanced|high");
+        OUT.println("  ff777 crash <instance>          explain the newest crash");
+        OUT.println("  ff777 sysinfo                    memory, graphics card and the suggested preset");
         OUT.println();
         OUT.println("  --home <dir>   use another data folder (default: per-user app data, or FF777_HOME)");
         OUT.println("  Fabric instances get Sodium, Lithium, Iris and Fabric API unless --mods says otherwise.");

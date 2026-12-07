@@ -73,6 +73,7 @@ public class FButton extends JButton {
     @Override
     public Dimension getPreferredSize() {
         Dimension d = super.getPreferredSize();
+        if (isPreferredSizeSet()) return d; // icon-only buttons choose their own size
         return new Dimension(Math.max(d.width, 84), Math.max(d.height, 38));
     }
 

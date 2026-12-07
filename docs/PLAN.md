@@ -1,8 +1,8 @@
 # FF777 Client — 기획서 v0.3
 
 > 범위: **A. Fabric 모드 기반 클라이언트** + **B. 전용 런처**
-> 상태: 기획 확정 단계 (코드는 빌드 골격만 있음)
-> 최종 수정: 2026-12-06 · v0.2 → v0.3: 1차 지원 버전 확정, 소스 공개(MIT), 남은 결정 사항 확정
+> 상태: 구현 중 (M0~M5 완료, M4 실계정 확인은 Microsoft 승인 대기)
+> 최종 수정: 2026-12-07 · M5(콘텐츠 브라우저·성능 프리셋·크래시 도우미) 반영 · v0.2 → v0.3: 1차 지원 버전 확정, 소스 공개(MIT), 남은 결정 사항 확정
 
 ---
 
@@ -313,7 +313,7 @@ FF777 모드는 런처 없이도 동작합니다(Prism, 공식 런처 등에서�
 | **M2** ✅ | `launcher-core` CLI: 모든 버전 바닐라 설치·실행, 자동 Java, Fabric/Legacy Fabric, **Modrinth로 Sodium·Lithium·Iris 자동 구성**, 오프라인 실행 | CLI로 26.3 + FF777 + Sodium + Iris 실행 스크린샷, 1.8.9·1.0 바닐라 실행 (**완료**: 26.3 서버 접속·HUD 확인, 1.20.4·1.16.5 Fabric, 1.8.9 Legacy Fabric·바닐라, 1.0 바닐라 메인 메뉴 확인, 단위 테스트 21개) |
 | **M3** ✅ | 디자인 시안 → `launcher-app` GUI: 홈(PLAY), 버전·인스턴스, 진행률, 로그, 설정 | GUI 스크린샷, GUI로 설치·실행 (**완료**: GUI로 1.20.4 인스턴스 생성·실행, 진행률·실시간 로그·비정상 종료 안내 확인, 한국어/영어 화면) |
 | **M4** 🟡 | Microsoft 로그인 + 토큰 보안 저장 | 실계정 로그인 (승인 받은 뒤, 사용자 기기) (**구현 완료, 실계정 확인은 승인 대기**: 실제 Microsoft 디바이스 코드 발급, 가짜 서비스로 전체 흐름·오류 처리 테스트 11개, GNOME 키링 저장·삭제 확인, GUI 로그인·계정 전환·로그아웃·재로그인 안내) |
-| **M5** | 셰이더·리소스팩·모드 브라우저, 성능 프리셋, 크래시 도우미 | |
+| **M5** ✅ | 셰이더·리소스팩·모드 브라우저, 성능 프리셋, 크래시 도우미 | GUI로 검색·미리보기·설치·업데이트·삭제, 프리셋 적용, 실제 크래시에서 원인 안내와 해결 버튼 (**완료**: Modrinth 실검색·설치(의존성·Iris 자동), 해시로 업데이트 확인, 26.3 게임에 저사양 프리셋 적용 후 메인 메뉴 확인, 1.20.4에 26.3용 Sodium을 넣어 낸 실제 크래시 → 도우미가 "Sodium은 다른 Minecraft 버전용" 안내 → "모드 업데이트 확인" → 업데이트 → 정상 실행까지 GUI로 확인, 코어 테스트 69개) |
 | **M6** | P1 기능: 통계 위젯, PvP·브릿징 보조, 서버 정책 프리셋 | |
 | **M7** | 1차 멀티 버전: **1.20.4 → 1.16.5 → 1.8.9** (어댑터 계층 구현, 버전별 Xvfb 스모크 테스트) | 4개 버전 모두 HUD 스크린샷 + 런처로 실행 |
 | **M8** | 공개 배포 준비: 설치 파일(MSI/AppImage/deb), 코드 서명, 자동 업데이트, 개인정보처리방침 → **공개 베타** | |
@@ -412,3 +412,24 @@ FF777 모드는 런처 없이도 동작합니다(Prism, 공식 런처 등에서�
 - 오류 안내: 승인 전(403), Xbox 프로필 없음(XErr 2148916233), 지역 제한(…235), **한국 성인 인증(…236/237)**, 미성년자 가족 그룹(…238), 미보유(프로필 404), 요청 과다(429), 저장된 로그인 만료(`invalid_grant`).
 - 스킨 얼굴: 프로필의 스킨을 `textures.minecraft.net`에서만 받아 캐시하고, 얼굴(8×8)과 모자 층을 겹쳐 그립니다.
 - 브라우저 열기는 Microsoft·Xbox·Minecraft 주소만 허용합니다.
+
+## 부록 F. 콘텐츠·프리셋·크래시 도우미 구현 메모 (M5)
+
+- **Modrinth 브라우저** (`mods/ContentManager`, `ModrinthClient`): 검색 API에 `project_type`·`versions`·`categories`(로더) 조건을 걸어 인스턴스에 맞는 것만 보여 줍니다. 셰이더는 `iris` 로더(없으면 `optifine`), 리소스팩은 `minecraft`로 찾습니다. 파일은 항상 Modrinth CDN에서 받고 SHA-512로 검증하며, 런처가 따로 올려 두지 않습니다. User-Agent는 `FF777-Launcher/<버전>`(연락처 없음).
+  - 설치: 프로젝트의 맞는 버전 + 필수 의존성(이미 있는 파일은 건너뜀). 셰이더를 넣으면 Iris가 없을 때 함께 설치합니다.
+  - 직접 넣은 파일도 `POST /version_files`(해시)로 알아보고, 업데이트는 `POST /version_files/update`로 찾습니다. 정식(release) 버전 사용자는 베타로 올리지 않습니다. 업데이트·재설치 때 같은 프로젝트의 옛 파일은 모두 지우고(손으로 바꾼 파일 포함), 꺼 둔 모드는 계속 꺼 둡니다.
+  - 켜고 끄기: 모드는 `.disabled` 이름 바꾸기, 셰이더는 `iris.properties`의 `shaderPack`(한 번에 하나), 리소스팩은 `options.txt`의 `resourcePacks`(1.13+는 `file/` 접두사).
+  - 이미지: Modrinth 아이콘·갤러리의 85% 이상이 WebP라 TwelveMonkeys ImageIO(BSD-3)로 읽습니다. `cdn.modrinth.com`의 https 주소만 받고, `cache/modrinth-images`에 디스크 캐시 + 메모리 LRU(160장).
+  - 링크: 브라우저로 여는 주소는 `modrinth.com`과 그래픽 드라이버 페이지(`nvidia.com`, `amd.com`, `intel.com`)만 허용합니다.
+- **셰이더 성능 등급** (`ShaderGrade`): Modrinth 태그 `potato`·`low`·`medium`·`high`·`screenshot`을 가벼운 것~무거운 것 범위로 읽고, PC가 감당할 수 있는 최고 등급(`SystemInfo.maxShaderGrade`)과 비교해 "이 PC에 적합/무거움"을 표시합니다.
+- **PC 판정** (`perf/SystemInfo`): 그래픽카드는 최근 게임 로그의 `OpenGL Renderer`/`GL info` 줄을 먼저 보고(실제로 게임이 쓴 GPU), 없으면 Windows CIM·macOS `system_profiler`·Linux `lspci`로 찾습니다. 모델 번호로 등급을 나눕니다(RTX xx50·RX x500급은 보급형, llvmpipe 등은 그래픽 가속 없음).
+- **성능 프리셋** (`perf/PerformancePreset`, `PresetApplier`): 저사양(시야 6·시뮬 5·입자 최소·빠르게·생물군계 혼합 0) / 균형(10·8·줄임·화려하게·1) / 고사양(16·12·전부·화려하게·2). `options.txt`의 해당 줄만 바꾸고 나머지(키 설정 등)는 줄 단위로 그대로 둡니다.
+  - 버전별 형식: `ao`는 1.19 전 정수·이후 불리언, `graphicsMode`(1.16+)·`fancyGraphics`(그 전), `simulationDistance`(1.18+). 26.x는 `graphicsPreset`이 이름표일 뿐이라 세부 값을 쓰고 `"custom"`으로 둡니다.
+  - 설정 파일이 없으면 게임 jar의 `version.json`에서 데이터 버전을 읽어 `version:` 줄과 함께 새로 만듭니다(그래야 게임이 옛 형식으로 오해하지 않음).
+  - Sodium 설정은 이미 있는 키만 바꿉니다. 저사양을 고르면 켜 둔 셰이더를 끕니다(알림으로 알려 줌).
+  - 새 인스턴스는 처음 설치할 때 이 PC에 맞는 프리셋으로 시작합니다(설정 파일이 없을 때만).
+- **크래시 도우미** (`crash/CrashAnalyzer`): 게임이 0이 아닌 코드로 끝나면(사용자가 멈춘 경우 제외) 런처가 받아 둔 게임 출력, `logs/latest.log`, 실행 이후의 `crash-reports/`, `hs_err_pid*.log`를 읽습니다.
+  - 규칙 순서: 중복 jar → Fabric 의존성/충돌 줄(`requires … which is missing`, `is incompatible with`) → Java 클래스 버전 → 믹스인 실패(오류 뒤 60줄 안에서 모드 찾기) → 메모리 부족 → 그래픽 드라이버(GL 오류, 드라이버 DLL, 종료 코드) → 셰이더 → 손상된 네이티브 파일 → 스택에서 모드 패키지·믹스인 핸들러 이름 → 모름(크래시 리포트 Description).
+  - 근본 원인 우선: 다른 Minecraft/Java 버전용 jar가 있으면 그것만 보여 주고, 그 때문에 생긴 충돌 줄과 그 jar 안에 든 라이브러리 줄은 숨깁니다(실제 26.3용 Sodium을 1.20.4에 넣었을 때 5줄 → 1개).
+  - 해결 버튼: 모드 끄기, 필요한 모드 설치(`fabric-*` 모듈은 Fabric API로), 모드 업데이트 확인, 메모리 늘리기(PC 메모리 − 2.5GB 이하), 셰이더 끄기, 다시 설치, 드라이버 페이지(제조사를 GPU 줄이나 DLL로 알 때만), 저사양 프리셋.
+- **CLI**: `search`, `add`, `content [--updates]`, `preset`, `crash`, `sysinfo`.

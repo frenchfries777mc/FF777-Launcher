@@ -4,6 +4,7 @@ package dev.ff777.launcher.app;
 public interface Navigator {
     String HOME = "home";
     String INSTANCES = "instances";
+    String CONTENT = "content";
     String LOGS = "logs";
     String SETTINGS = "settings";
 
@@ -14,4 +15,7 @@ public interface Navigator {
 
     /** Opens the Microsoft sign-in dialog. */
     void signIn();
+
+    /** Opens the performance preset dialog for an instance. */
+    void presets(dev.ff777.launcher.instance.Instance instance);
 }

@@ -22,13 +22,23 @@ public final class Instance {
     public String javaPath;
     public List<InstalledMod> mods = new ArrayList<>();
 
+    /** Last performance preset applied by the launcher ({@code low}, {@code balanced}, {@code high}), or null. */
+    public String preset;
+
+    /** A file the launcher put into the game folder: a mod, shader pack or resource pack. */
     public static final class InstalledMod {
+        /** Modrinth project type for shader and resource packs; null for mods (and in files from older launchers). */
+        public String type;
         /** {@code modrinth} or {@code local}. */
         public String source;
+        /** Name shown in the launcher, from Modrinth; null shows the name inside the file. */
+        public String title;
         /** Modrinth project id, or the file name for local mods. */
         public String projectId;
         public String versionId;
         public String versionNumber;
+        /** {@code release}, {@code beta} or {@code alpha}. */
+        public String versionType;
         public String fileName;
         public String sha512;
     }
@@ -36,9 +46,17 @@ public final class Instance {
     /** True when a mod file starting with {@code prefix} (e.g. "sodium") is installed. */
     public boolean hasModFile(String prefix) {
         for (InstalledMod mod : mods) {
+            if (mod.type != null) continue;
             if (mod.fileName != null && mod.fileName.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) return true;
         }
         return false;
+    }
+
+    public InstalledMod findFile(String fileName) {
+        for (InstalledMod mod : mods) {
+            if (fileName.equals(mod.fileName)) return mod;
+        }
+        return null;
     }
 
     public InstalledMod findMod(String projectId) {

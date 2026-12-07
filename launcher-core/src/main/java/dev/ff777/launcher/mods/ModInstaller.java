@@ -34,6 +34,17 @@ public final class ModInstaller {
      */
     public List<ModrinthClient.ModVersion> resolve(List<String> projects, String gameVersion, String loader,
                                                    ProgressListener progress) throws IOException {
+        return resolve(projects, gameVersion, loader, java.util.Set.of(), progress);
+    }
+
+    /**
+     * Like {@link #resolve(List, String, String, ProgressListener)}, but required dependencies whose Modrinth
+     * project is in {@code present} are not added again: the player may have put them in by hand under another
+     * file name, and two copies of one mod stop the game from starting.
+     */
+    public List<ModrinthClient.ModVersion> resolve(List<String> projects, String gameVersion, String loader,
+                                                   java.util.Set<String> present, ProgressListener progress)
+            throws IOException {
         Map<String, ModrinthClient.ModVersion> chosen = new LinkedHashMap<>();
         Deque<String> queue = new ArrayDeque<>(projects);
         while (!queue.isEmpty()) {
@@ -48,7 +59,7 @@ public final class ModInstaller {
             chosen.put(version.projectId(), version);
             for (ModrinthClient.Dependency dep : version.dependencies()) {
                 if (!"required".equals(dep.type()) || dep.projectId() == null) continue;
-                if (chosen.containsKey(dep.projectId())) continue;
+                if (chosen.containsKey(dep.projectId()) || present.contains(dep.projectId())) continue;
                 queue.add(dep.projectId());
             }
         }
@@ -64,32 +75,67 @@ public final class ModInstaller {
 
     public void install(Instance instance, Path modsDir, List<ModrinthClient.ModVersion> versions,
                         ProgressListener progress) throws IOException {
+        install(instance, modsDir, versions, ContentType.MOD, progress);
+    }
+
+    /**
+     * Downloads the files into {@code dir} and records them in the instance. An older file of the same project is
+     * replaced; if the player had disabled it, the new file is disabled too.
+     */
+    public void install(Instance instance, Path dir, List<ModrinthClient.ModVersion> versions, ContentType type,
+                        ProgressListener progress) throws IOException {
+        Path modsDir = dir;
         Files.createDirectories(modsDir);
         List<Downloader.Task> tasks = new ArrayList<>();
         for (ModrinthClient.ModVersion v : versions) {
             String fileName = SafePaths.fileName(v.fileName());
-            if (!fileName.endsWith(".jar")) throw new IOException("Not a jar: " + fileName);
+            if (!type.accepts(fileName) || fileName.endsWith(ContentType.DISABLED)) {
+                throw new IOException("Unexpected file for " + type.modrinthType + ": " + fileName);
+            }
             Checksum checksum = v.sha512() != null ? Checksum.sha512(v.sha512()) : Checksum.sha1(v.sha1());
             tasks.add(new Downloader.Task(v.url(), modsDir.resolve(fileName), checksum, v.size()));
         }
-        progress.stage("Downloading " + versions.size() + " mods");
+        progress.stage("Downloading " + versions.size() + " " + (type == ContentType.MOD ? "mods" : "files"));
         downloader.run(tasks, progress);
 
         for (ModrinthClient.ModVersion v : versions) {
-            Instance.InstalledMod old = instance.findMod(v.projectId());
-            if (old != null && old.fileName != null && !old.fileName.equals(v.fileName())) {
-                Files.deleteIfExists(modsDir.resolve(SafePaths.fileName(old.fileName)));
+            // Every older file of the project goes: a file swapped by hand can leave more than one record of it.
+            Instance.InstalledMod old = null;
+            boolean anyDisabled = false;
+            boolean anyActive = false;
+            for (Instance.InstalledMod m : new ArrayList<>(instance.mods)) {
+                if (!v.projectId().equals(m.projectId)) continue;
+                if (m.fileName != null) {
+                    String oldName = SafePaths.fileName(m.fileName);
+                    Path active = modsDir.resolve(oldName);
+                    Path disabled = modsDir.resolve(oldName + ContentType.DISABLED);
+                    boolean same = oldName.equals(v.fileName());
+                    if (Files.exists(disabled)) anyDisabled = true;
+                    if (!same && Files.exists(active)) anyActive = true;
+                    Files.deleteIfExists(disabled);
+                    if (!same) Files.deleteIfExists(active);
+                }
+                if (old == null) old = m;
+                else instance.mods.remove(m);
+            }
+            boolean wasDisabled = anyDisabled && !anyActive;
+            if (wasDisabled) {
+                Path fresh = modsDir.resolve(SafePaths.fileName(v.fileName()));
+                Files.move(fresh, fresh.resolveSibling(fresh.getFileName() + ContentType.DISABLED),
+                        StandardCopyOption.REPLACE_EXISTING);
             }
             if (old == null) {
                 old = new Instance.InstalledMod();
                 instance.mods.add(old);
             }
+            old.type = type == ContentType.MOD ? null : type.modrinthType;
             old.source = "modrinth";
             old.projectId = v.projectId();
             old.versionId = v.versionId();
             old.versionNumber = v.versionNumber();
             old.fileName = v.fileName();
             old.sha512 = v.sha512();
+            old.versionType = v.versionType();
             progress.info("Installed " + v.fileName() + " (" + v.versionType() + ")");
         }
     }
