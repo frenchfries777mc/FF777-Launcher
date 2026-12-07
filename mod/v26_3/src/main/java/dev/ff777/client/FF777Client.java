@@ -8,11 +8,16 @@ import dev.ff777.core.FF777Core;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /** Minecraft 26.3 entry point: wires the version-independent core into the game. */
@@ -51,6 +56,15 @@ public final class FF777Client implements ClientModInitializer {
 		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> (graphics, deltaTracker) -> {
 			if (!core.hideVanillaEffects()) {
 				vanilla.extractRenderState(graphics, deltaTracker);
+			}
+		});
+
+		// A way into the menu that does not depend on the keyboard: some keyboards, input methods or other mods keep
+		// Right Shift from reaching the game. Only on the real pause menu (not F3+Esc, which has no buttons).
+		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+			if (screen instanceof PauseScreen && !Screens.getWidgets(screen).isEmpty()) {
+				Screens.getWidgets(screen).add(Button.builder(Component.literal("FF777"), b -> core.openMenu())
+					.bounds(8, 8, 64, 20).build());
 			}
 		});
 

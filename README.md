@@ -40,7 +40,7 @@ Requires JDK 25.
 
 ![In-game HUD](docs/images/mod-hud.png)
 
-Press **Right Shift** in game to open the FF777 menu. Every module has an on/off switch; modules with options show a
+Press **Right Shift** in game, or the **FF777** button in the top-left corner of the pause menu (Esc), to open the FF777 menu. Every module has an on/off switch; modules with options show a
 settings icon (or right-click the card). **Edit HUD** lets you drag widgets anywhere; positions are kept relative to
 the screen, so they survive resolution and GUI scale changes. Settings are saved in `config/ff777client.json`.
 
@@ -160,7 +160,7 @@ FF777 Client는 두 부분으로 구성됩니다.
 
 ### 모드
 
-게임에서 **오른쪽 Shift**를 누르면 FF777 메뉴가 열립니다. 모듈마다 켜고 끄는 스위치가 있고, 설정이 있는 모듈은 설정 아이콘을
+게임에서 **오른쪽 Shift**를 누르거나, Esc를 눌러 나오는 게임 메뉴 왼쪽 위의 **FF777** 버튼을 누르면 FF777 메뉴가 열립니다. 모듈마다 켜고 끄는 스위치가 있고, 설정이 있는 모듈은 설정 아이콘을
 누르거나 카드를 우클릭하면 설정 화면이 열립니다. **HUD 편집**에서 위젯을 끌어서 옮길 수 있으며, 위치는 화면 비율로 저장되어
 해상도나 GUI 크기를 바꿔도 유지됩니다. 설정은 `config/ff777client.json`에 저장됩니다.
 

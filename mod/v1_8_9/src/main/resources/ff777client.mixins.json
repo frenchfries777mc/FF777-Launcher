@@ -5,6 +5,7 @@
 	"client": [
 		"BlockItemMixin",
 		"ClientPlayerInteractionManagerMixin",
+		"GameMenuScreenMixin",
 		"GameOptionsMixin",
 		"GameRendererMixin",
 		"InGameHudMixin",
