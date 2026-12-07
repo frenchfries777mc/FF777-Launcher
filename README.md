@@ -8,6 +8,8 @@ A Minecraft client made of two parts:
 - **FF777 Launcher**: a one-click launcher that installs the right Java, Minecraft, Fabric, the FF777 mod and performance/graphics mods (Sodium, Lithium, Iris) for you.
 
 > Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+>
+> Privacy: FF777 has no servers, analytics or tracking. See [PRIVACY.md](PRIVACY.md).
 
 ## Status
 
@@ -154,7 +156,7 @@ FF777 Client는 두 부분으로 구성됩니다.
 - **FF777 모드**: HUD(FPS, 좌표, 키스트로크, CPS 등) 커스터마이즈, 줌, 공정한 범위의 PvP·브릿징 보조 기능을 제공하는 Fabric 모드
 - **FF777 런처**: Java, Minecraft, Fabric, FF777 모드, 최적화·그래픽 모드(Sodium, Lithium, Iris)를 버전에 맞게 자동으로 설치하고 실행하는 런처
 
-공식 Minecraft 제품이 아니며 Mojang 또는 Microsoft와 관련이 없습니다. 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
+공식 Minecraft 제품이 아니며 Mojang 또는 Microsoft와 관련이 없습니다. FF777에는 자체 서버·사용 통계·추적이 없습니다([개인정보 안내](PRIVACY.md#한국어)). 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
 
 ### 모드
 
