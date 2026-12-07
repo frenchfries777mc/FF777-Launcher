@@ -2,6 +2,11 @@ package dev.ff777.launcher.app;
 
 import dev.ff777.launcher.BuildInfo;
 import dev.ff777.launcher.FF777Launcher;
+import dev.ff777.launcher.auth.AccountManager;
+import dev.ff777.launcher.auth.AuthException;
+import dev.ff777.launcher.auth.DeviceCode;
+import dev.ff777.launcher.auth.MinecraftLogin;
+import dev.ff777.launcher.util.Hashing;
 import dev.ff777.launcher.instance.Instance;
 import dev.ff777.launcher.launch.Account;
 import dev.ff777.launcher.launch.GameProcess;
@@ -10,15 +15,25 @@ import dev.ff777.launcher.launch.LaunchOptions;
 import dev.ff777.launcher.util.ProgressListener;
 import dev.ff777.launcher.version.VersionManifest;
 
+import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -50,10 +65,34 @@ public final class AppController {
 
         default void gameExited(int code, boolean stoppedByUser) {
         }
+
+        /** Accounts were added, removed or selected, or a skin finished loading. */
+        default void accountsChanged() {
+        }
+
+        /** Playing needs a Microsoft sign-in first; {@code reason} explains why when it is not the first time. */
+        default void signInRequired(String reason) {
+        }
+    }
+
+    /** Which account the next game starts with. */
+    public enum AccountKind { MICROSOFT, OFFLINE, NONE }
+
+    /** Events of one sign-in, delivered on the Swing thread. */
+    public interface SignInListener {
+        void code(DeviceCode code);
+
+        void step(MinecraftLogin.Step step);
+
+        void done(AccountManager.SavedAccount account);
+
+        void failed(String message, AuthException.Reason reason);
     }
 
     public final FF777Launcher launcher;
     public final AppSettings settings;
+    /** Null only if the sign-in configuration could not be read (a broken build). */
+    public final AccountManager accounts;
     private final Path settingsFile;
     private final List<Listener> listeners = new ArrayList<>();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -69,9 +108,17 @@ public final class AppController {
     private String runningInstance;
     private boolean stopRequested;
     private VersionManifest manifest;
+    private final Map<String, BufferedImage> faces = new HashMap<>();
+    private final Set<String> facesLoading = new HashSet<>();
+    private final ExecutorService skins = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ff777-skins");
+        t.setDaemon(true);
+        return t;
+    });
 
-    public AppController(FF777Launcher launcher, AppSettings settings, Path settingsFile) {
+    public AppController(FF777Launcher launcher, AccountManager accounts, AppSettings settings, Path settingsFile) {
         this.launcher = launcher;
+        this.accounts = accounts;
         this.settings = settings;
         this.settingsFile = settingsFile;
         // Game output arrives on a reader thread; hand it to the UI in batches to keep the window responsive.
@@ -240,21 +287,150 @@ public final class AppController {
         return runningInstance;
     }
 
-    /** True when this build may launch at all (until Microsoft sign-in lands, only development builds can). */
-    public static boolean canPlay() {
-        return BuildInfo.devMode();
+    // ---- accounts ---------------------------------------------------------------------------------------------
+
+    /**
+     * Development builds may play offline (chosen in the account menu, or when no Microsoft account exists);
+     * release builds always need a Microsoft account.
+     */
+    public AccountKind accountKind() {
+        boolean dev = BuildInfo.devMode();
+        if (dev && settings.useOffline) return AccountKind.OFFLINE;
+        if (accounts != null && accounts.selected().isPresent()) return AccountKind.MICROSOFT;
+        return dev ? AccountKind.OFFLINE : AccountKind.NONE;
+    }
+
+    public AccountManager.SavedAccount microsoftAccount() {
+        return accountKind() == AccountKind.MICROSOFT ? accounts.selected().orElse(null) : null;
+    }
+
+    public List<AccountManager.SavedAccount> microsoftAccounts() {
+        return accounts == null ? List.of() : accounts.accounts();
+    }
+
+    /** True when pressing play starts the game right away instead of asking the player to sign in. */
+    public boolean canPlay() {
+        return accountKind() != AccountKind.NONE;
+    }
+
+    public void useAccount(UUID id) {
+        try {
+            accounts.select(id);
+        } catch (IOException e) {
+            fail(I18n.t("error.accounts"), e);
+        }
+        settings.useOffline = false;
+        saveSettings();
+        accountsChanged();
+    }
+
+    /** Development builds only. */
+    public void useOffline() {
+        if (!BuildInfo.devMode()) return;
+        settings.useOffline = true;
+        saveSettings();
+        accountsChanged();
+    }
+
+    public void signOut(UUID id) {
+        if (accounts == null) return;
+        String name = accounts.find(id).map(AccountManager.SavedAccount::name).orElse("");
+        try {
+            accounts.remove(id);
+        } catch (IOException e) {
+            fail(I18n.t("error.accounts"), e);
+        }
+        for (Listener l : listeners) l.notice(I18n.t("notice.signedOut", name), false);
+        accountsChanged();
+    }
+
+    /**
+     * Starts a Microsoft sign-in on its own thread (waiting for the player can take minutes, and installs must
+     * not wait for it). Returns a handle whose {@code set(true)} cancels the sign-in.
+     */
+    public AtomicBoolean signIn(SignInListener listener) {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        Thread t = new Thread(() -> {
+            try {
+                DeviceCode code = accounts.beginLogin();
+                SwingUtilities.invokeLater(() -> listener.code(code));
+                AccountManager.SavedAccount account = accounts.finishLogin(code, cancelled::get,
+                        step -> SwingUtilities.invokeLater(() -> listener.step(step)));
+                boolean secure = accounts.securelyStored(account);
+                SwingUtilities.invokeLater(() -> {
+                    settings.useOffline = false;
+                    saveSettings();
+                    accountsChanged();
+                    listener.done(account);
+                    for (Listener l : listeners) {
+                        l.notice(secure ? I18n.t("notice.signedIn", account.name()) : I18n.t("notice.insecureStore"), !secure);
+                    }
+                });
+            } catch (AuthException e) {
+                SwingUtilities.invokeLater(() -> listener.failed(AuthText.explain(e), e.reason));
+            } catch (Exception e) {
+                String message = I18n.t("auth.network", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                SwingUtilities.invokeLater(() -> listener.failed(message, AuthException.Reason.SERVICE_ERROR));
+            }
+        }, "ff777-sign-in");
+        t.setDaemon(true);
+        t.start();
+        return cancelled;
+    }
+
+    /**
+     * The face (8x8, with the hat layer) from the account's skin, or null while it loads or when there is none.
+     * Skins come only from Mojang's texture server and are cached in the data folder.
+     */
+    public BufferedImage face(AccountManager.SavedAccount account) {
+        String url = account == null ? null : account.skinUrl();
+        if (url == null || !MinecraftLogin.isTextureUrl(url)) return null;
+        if (faces.containsKey(url)) return faces.get(url);
+        if (facesLoading.add(url)) {
+            skins.submit(() -> {
+                BufferedImage face = null;
+                try {
+                    String name = Hashing.sha1Hex(url.getBytes(StandardCharsets.UTF_8)) + ".png";
+                    Path file = launcher.home.cache().resolve("skins").resolve(name);
+                    if (!Files.isRegularFile(file)) launcher.http().download(url, file, null, -1);
+                    face = SkinFace.from(ImageIO.read(file.toFile()));
+                } catch (IOException | RuntimeException e) {
+                    // No face: the avatar shows the first letter instead.
+                }
+                BufferedImage result = face;
+                SwingUtilities.invokeLater(() -> {
+                    faces.put(url, result);
+                    accountsChanged();
+                });
+            });
+        }
+        return null;
+    }
+
+    private void accountsChanged() {
+        for (Listener l : listeners) l.accountsChanged();
     }
 
     public void play(Instance instance, String server) {
         if (busy() || game != null || instance == null) return;
-        if (!canPlay()) {
-            for (Listener l : listeners) l.notice(I18n.t("notice.signInSoon"), true);
+        AccountKind kind = accountKind();
+        if (kind == AccountKind.NONE) {
+            for (Listener l : listeners) l.signInRequired(null);
             return;
         }
-        Account account = Account.offline(settings.offlineName);
+        AccountManager.SavedAccount microsoft = kind == AccountKind.MICROSOFT ? accounts.selected().orElse(null) : null;
         setBusy(I18n.t("status.starting", instance.name));
         worker.submit(() -> {
             try {
+                Account account;
+                if (microsoft != null) {
+                    SwingUtilities.invokeLater(() -> {
+                        for (Listener l : listeners) l.progress(I18n.t("stage.account"), 0, 0);
+                    });
+                    account = accounts.launchAccount(accounts.session(microsoft.id(), step -> { }));
+                } else {
+                    account = Account.offline(settings.offlineName);
+                }
                 LaunchOptions options = new LaunchOptions();
                 options.server = server;
                 LaunchCommand command = launcher.prepareLaunch(instance.name, account, options, uiProgress());
@@ -275,6 +451,15 @@ public final class AppController {
                     runningInstance = null;
                     for (Listener l : listeners) l.gameStateChanged();
                     for (Listener l : listeners) l.gameExited(code, byUser);
+                });
+            } catch (AuthException e) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    if (e.reason == AuthException.Reason.SIGN_IN_AGAIN) {
+                        for (Listener l : listeners) l.signInRequired(AuthText.explain(e));
+                    } else {
+                        fail(I18n.t("error.signIn"), new IOException(AuthText.explain(e)));
+                    }
                 });
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> {

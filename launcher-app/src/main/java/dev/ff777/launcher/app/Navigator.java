@@ -11,4 +11,7 @@ public interface Navigator {
 
     /** Opens the "new instance" dialog. */
     void newInstance();
+
+    /** Opens the Microsoft sign-in dialog. */
+    void signIn();
 }

@@ -4,8 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * Who the game runs as. Microsoft accounts come in M4; until then only offline accounts exist, and only in
- * development builds (see {@code DevMode}).
+ * Who the game runs as: a Microsoft account (see {@code AccountManager}) or, in development builds only, an
+ * offline name (see {@code BuildInfo.devMode()}).
  */
 public record Account(String name, UUID uuid, String accessToken, String userType, String xuid, String clientId) {
     private static final String NAME_PATTERN = "[A-Za-z0-9_]{3,16}";
@@ -17,6 +17,15 @@ public record Account(String name, UUID uuid, String accessToken, String userTyp
         }
         UUID uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
         return new Account(name, uuid, "0", "legacy", "0", "");
+    }
+
+    /** A signed-in Microsoft account with a Minecraft access token. */
+    public static Account microsoft(String name, UUID uuid, String accessToken, String xuid, String clientId) {
+        return new Account(name, uuid, accessToken, "msa", xuid, clientId);
+    }
+
+    public boolean offline() {
+        return "legacy".equals(userType);
     }
 
     /** UUID without dashes, as the game arguments expect. */

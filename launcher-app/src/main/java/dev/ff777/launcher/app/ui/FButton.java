@@ -76,6 +76,12 @@ public class FButton extends JButton {
         return new Dimension(Math.max(d.width, 84), Math.max(d.height, 38));
     }
 
+    /** Box layouts cap components at their maximum size; without this the button would shrink to its text. */
+    @Override
+    public Dimension getMaximumSize() {
+        return isMaximumSizeSet() ? super.getMaximumSize() : getPreferredSize();
+    }
+
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();

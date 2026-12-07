@@ -19,6 +19,8 @@ public final class AppSettings {
     public String selectedInstance;
     /** Offline player name, used only in development builds. */
     public String offlineName = "Player";
+    /** Development builds: play offline even when a Microsoft account is signed in. */
+    public boolean useOffline;
     /** Default heap for new instances in MiB; null means the version's recommendation. */
     public Integer memoryMb;
     /** Keep the launcher window open while playing (otherwise it is minimized). */

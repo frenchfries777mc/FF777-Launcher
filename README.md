@@ -50,8 +50,14 @@ on Fabric, Sodium, Lithium, Iris and Fabric API from Modrinth, plus the FF777 mo
 Every download is checked against its published hash. Data lives in `~/.local/share/ff777-launcher` (Linux) or
 `%APPDATA%\FF777Launcher` (Windows); set `FF777_HOME` to use another folder. The UI is in Korean and English.
 
-Playing requires a Microsoft account that owns Minecraft; sign-in arrives in the next milestone. Until then only
-development builds (`FF777_DEV=1`) can launch, with an offline name, for testing.
+Playing requires a Microsoft account that owns Minecraft: Java Edition. Sign-in uses Microsoft's device code page
+(`microsoft.com/link`), so the launcher never sees your password. Only a Microsoft refresh token is kept, encrypted for
+your Windows user (DPAPI) or in the Linux desktop keyring (GNOME Keyring, KWallet via `secret-tool`); without a keyring
+it falls back to a file only you can read, and the launcher says so. Minecraft tokens are never written to disk.
+Development builds (`FF777_DEV=1`) can also launch with an offline name, for testing only.
+
+> Microsoft has to approve new launchers for Minecraft services. Until FF777 Launcher is approved, signing in stops at
+> the Minecraft step with a message saying so.
 
 The same engine also works from the command line:
 
@@ -60,6 +66,8 @@ The same engine also works from the command line:
 launcher-core/build/install/ff777/bin/ff777 versions
 launcher-core/build/install/ff777/bin/ff777 install my263 --version 26.3
 launcher-core/build/install/ff777/bin/ff777 list
+launcher-core/build/install/ff777/bin/ff777 login
+launcher-core/build/install/ff777/bin/ff777 launch my263
 ```
 
 ## License
@@ -91,8 +99,13 @@ launcher-app/build/install/ff777-launcher/bin/ff777-launcher
 Fabric(1.3.1~1.13.2는 Legacy Fabric), 그리고 Fabric이면 Modrinth에서 Sodium·Lithium·Iris·Fabric API와,
 해당 버전용이 있으면 FF777 모드까지 설치합니다. 모든 파일은 공개된 해시값으로 검증합니다. 화면은 한국어와 영어를 지원합니다.
 
-게임을 하려면 Minecraft를 가진 Microsoft 계정이 필요하며, 로그인은 다음 단계(M4)에서 추가됩니다.
-그전까지는 개발 빌드(`FF777_DEV=1`)에서만 오프라인 이름으로 테스트 실행할 수 있습니다.
+게임을 하려면 Minecraft: Java Edition을 가진 Microsoft 계정으로 로그인해야 합니다. 로그인은 Microsoft의 코드 입력 페이지
+(`microsoft.com/link`)에서 하므로 런처는 비밀번호를 보지 않습니다. 저장하는 것은 Microsoft 갱신 토큰뿐이며, Windows는 사용자
+계정 암호화(DPAPI), Linux는 데스크톱 키링(GNOME 키링·KWallet, `secret-tool`)에 넣습니다. 키링이 없으면 본인만 읽을 수 있는 파일에
+저장하고 화면에 알려 줍니다. Minecraft 토큰은 디스크에 저장하지 않습니다.
+개발 빌드(`FF777_DEV=1`)에서는 테스트용 오프라인 이름 실행도 됩니다.
+
+> 새 런처는 Microsoft의 Minecraft 사용 승인이 필요합니다. 승인 전에는 로그인이 Minecraft 단계에서 멈추고 그 이유를 안내합니다.
 
 같은 엔진을 명령줄로도 쓸 수 있습니다.
 

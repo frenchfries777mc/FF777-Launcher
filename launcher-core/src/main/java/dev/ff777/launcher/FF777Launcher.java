@@ -37,6 +37,11 @@ public final class FF777Launcher {
     public final OsInfo os;
     public final InstanceStore instances;
     private final Http http;
+
+    /** The launcher's HTTP client (User-Agent, retries, verified downloads). */
+    public Http http() {
+        return http;
+    }
     private final Downloader downloader;
 
     public FF777Launcher(LauncherHome home, OsInfo os) {

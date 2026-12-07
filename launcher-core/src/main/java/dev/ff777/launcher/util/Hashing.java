@@ -32,6 +32,15 @@ public final class Hashing {
         }
     }
 
+    /** SHA-1 of some bytes as lowercase hex (for cache file names, not for security). */
+    public static String sha1Hex(byte[] data) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-1").digest(data));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public static String hex(Path file, String algorithm) throws IOException {
         MessageDigest digest;
         try {

@@ -27,7 +27,7 @@ public final class GameProcess {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = in.readLine()) != null) {
-                    for (String formatted : formatter.accept(line)) output.accept(formatted);
+                    for (String formatted : formatter.accept(line)) output.accept(command.mask(formatted));
                 }
             } catch (IOException ignored) {
                 // Process ended.

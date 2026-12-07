@@ -157,6 +157,11 @@ public final class HomePage extends JPanel implements AppController.Listener {
         refresh();
     }
 
+    @Override
+    public void accountsChanged() {
+        refresh();
+    }
+
     private void refresh() {
         Instance selected = controller.selected();
         updating = true;
@@ -200,12 +205,13 @@ public final class HomePage extends JPanel implements AppController.Listener {
                 play.setStyle(FButton.Style.GHOST);
                 play.setEnabled(true);
             } else {
-                play.setText(I18n.t("home.play"));
-                play.setIcon(Icons.of(Icons.Kind.PLAY, 18, Theme.INK));
+                // Without an account the same button starts the sign-in first.
+                play.setText(controller.canPlay() ? I18n.t("home.play") : I18n.t("home.signInToPlay"));
+                play.setIcon(Icons.of(controller.canPlay() ? Icons.Kind.PLAY : Icons.Kind.USER, 18, Theme.INK));
                 play.setStyle(FButton.Style.ACCENT);
                 play.setEnabled(!controller.busy() && !running);
             }
-            play.setToolTipText(AppController.canPlay() ? null : I18n.t("notice.signInSoon"));
+            play.setToolTipText(controller.canPlay() ? null : I18n.t("home.signInHint"));
 
             boolean perf = selected.hasModFile("sodium") || selected.hasModFile("lithium");
             cards.add(card(Theme.BLUE_500, I18n.t("card.performance"),

@@ -3,6 +3,9 @@ package dev.ff777.launcher.app.pages;
 import dev.ff777.launcher.BuildInfo;
 import dev.ff777.launcher.app.AppController;
 import dev.ff777.launcher.app.I18n;
+import dev.ff777.launcher.app.Navigator;
+import dev.ff777.launcher.app.ui.Chip;
+import dev.ff777.launcher.auth.AccountManager;
 import dev.ff777.launcher.app.ui.FButton;
 import dev.ff777.launcher.app.ui.Icons;
 import dev.ff777.launcher.app.ui.RoundedPanel;
@@ -28,14 +31,19 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.util.List;
 
 /** Language, memory, account (development), data folder and about. Changes are saved immediately. */
-public final class SettingsPage extends JPanel {
+public final class SettingsPage extends JPanel implements AppController.Listener {
     private final AppController controller;
+    private final Navigator navigator;
+    private final JPanel accountList = Ui.transparent(null);
 
-    public SettingsPage(AppController controller) {
+    public SettingsPage(AppController controller, Navigator navigator) {
         super(new BorderLayout());
         this.controller = controller;
+        this.navigator = navigator;
+        controller.addListener(this);
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 20, 32));
         add(Ui.header(I18n.t("settings.title"), I18n.t("settings.subtitle"), null), BorderLayout.NORTH);
@@ -63,12 +71,17 @@ public final class SettingsPage extends JPanel {
     }
 
     private JComponent section(String title, JComponent body) {
-        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 12), Theme.WHITE, Theme.LINE);
+        // The height follows the content, so a section can grow (for example when an account is added).
+        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 12), Theme.WHITE, Theme.LINE) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
         card.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         card.add(Ui.label(title, Theme.bold(15f), Theme.INK), BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
         return card;
     }
 
@@ -157,6 +170,16 @@ public final class SettingsPage extends JPanel {
 
     private JComponent account() {
         JPanel body = stack();
+        accountList.setLayout(new BoxLayout(accountList, BoxLayout.Y_AXIS));
+        accountList.setAlignmentX(Component.LEFT_ALIGNMENT);
+        body.add(accountList);
+        fillAccounts();
+        FButton add = new FButton(I18n.t("account.add"), Icons.of(Icons.Kind.PLUS, 16, Theme.WHITE), FButton.Style.PRIMARY);
+        add.addActionListener(e -> navigator.signIn());
+        body.add(Box.createVerticalStrut(10));
+        body.add(left(add));
+        body.add(Box.createVerticalStrut(8));
+        body.add(left(Ui.label(I18n.t("settings.account.hint"), Theme.regular(13f), Theme.INK_MUTED)));
         if (BuildInfo.devMode()) {
             JTextField name = new JTextField(controller.settings.offlineName, 16);
             name.setPreferredSize(new Dimension(220, 36));
@@ -185,13 +208,65 @@ public final class SettingsPage extends JPanel {
                     changed();
                 }
             });
+            body.add(Box.createVerticalStrut(16));
             body.add(left(Ui.row(12, Ui.label(I18n.t("settings.offline"), Theme.regular(14f), Theme.INK), name, error)));
             body.add(Box.createVerticalStrut(6));
             body.add(left(Ui.label(I18n.t("settings.offline.hint"), Theme.regular(13f), Theme.INK_MUTED)));
-        } else {
-            body.add(left(Ui.label(I18n.t("notice.signInSoon"), Theme.regular(14f), Theme.INK_MUTED)));
         }
         return body;
+    }
+
+    /** One row per Microsoft account: name, where its sign-in is kept, and use / sign-out buttons. */
+    private void fillAccounts() {
+        accountList.removeAll();
+        List<AccountManager.SavedAccount> accounts = controller.microsoftAccounts();
+        AccountManager.SavedAccount current = controller.microsoftAccount();
+        if (accounts.isEmpty()) {
+            accountList.add(left(Ui.label(I18n.t("settings.account.none"), Theme.regular(14f), Theme.INK_MUTED)));
+        }
+        for (AccountManager.SavedAccount a : accounts) {
+            JLabel name = Ui.label(a.name(), Theme.semiBold(14f), Theme.INK);
+            boolean secure = controller.accounts.securelyStored(a);
+            JLabel where = Ui.label(I18n.t(secure ? "settings.account.secure" : "settings.account.file"), Theme.regular(12f),
+                    secure ? Theme.INK_MUTED : new java.awt.Color(0x92400E));
+            JPanel texts = stack();
+            texts.add(name);
+            texts.add(where);
+            // Same width for every row, so the buttons line up.
+            Dimension column = new Dimension(280, texts.getPreferredSize().height);
+            texts.setPreferredSize(column);
+            texts.setMaximumSize(column);
+            JComponent state;
+            if (a.equals(current)) {
+                state = new Chip(I18n.t("settings.account.inUse"), Theme.BLUE_50, Theme.BLUE_700);
+            } else {
+                FButton use = new FButton(I18n.t("settings.account.use"), FButton.Style.GHOST);
+                use.addActionListener(e -> controller.useAccount(a.id()));
+                state = use;
+            }
+            FButton out = new FButton(I18n.t("settings.account.signOut"), FButton.Style.DANGER);
+            out.addActionListener(e -> {
+                int answer = javax.swing.JOptionPane.showConfirmDialog(this, I18n.t("settings.account.signOutConfirm", a.name()),
+                        I18n.t("settings.account.signOut"), javax.swing.JOptionPane.OK_CANCEL_OPTION);
+                if (answer == javax.swing.JOptionPane.OK_OPTION) controller.signOut(a.id());
+            });
+            JPanel slot = Ui.transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            slot.add(state);
+            Dimension slotSize = new Dimension(96, 38);
+            slot.setPreferredSize(slotSize);
+            slot.setMaximumSize(slotSize);
+            accountList.add(left(Ui.row(14, texts, slot, out)));
+            accountList.add(Box.createVerticalStrut(8));
+        }
+        accountList.revalidate();
+        accountList.repaint();
+    }
+
+    @Override
+    public void accountsChanged() {
+        fillAccounts();
+        // The account card grows or shrinks with the list.
+        revalidate();
     }
 
     private JComponent data() {

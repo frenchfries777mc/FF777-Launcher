@@ -11,6 +11,8 @@ tasks.withType(JavaCompile).configureEach {
 
 dependencies {
 	implementation 'com.google.code.gson:gson:2.11.0'
+	// Windows only: DPAPI protects saved sign-ins (WindowsDpapiStore). Not loaded on other systems.
+	implementation 'net.java.dev.jna:jna-platform:5.19.1'
 
 	testImplementation platform('org.junit:junit-bom:5.11.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'

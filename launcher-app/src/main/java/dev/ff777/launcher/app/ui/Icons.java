@@ -17,6 +17,25 @@ public final class Icons {
     private Icons() {
     }
 
+    /** A blank icon, to keep menu items without a check mark aligned with those that have one. */
+    public static Icon empty(int size) {
+        return new Icon() {
+            @Override
+            public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            }
+
+            @Override
+            public int getIconWidth() {
+                return size;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return size;
+            }
+        };
+    }
+
     public static Icon of(Kind kind, int size, Color color) {
         return new LineIcon(kind, size, color);
     }

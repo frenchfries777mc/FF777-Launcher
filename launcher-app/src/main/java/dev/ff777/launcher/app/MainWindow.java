@@ -11,6 +11,7 @@ import dev.ff777.launcher.app.ui.NavButton;
 import dev.ff777.launcher.app.ui.RoundedPanel;
 import dev.ff777.launcher.app.ui.Theme;
 import dev.ff777.launcher.app.ui.Ui;
+import dev.ff777.launcher.auth.AccountManager;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -18,6 +19,8 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
@@ -62,7 +65,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         pages.add(new HomePage(controller, this), HOME);
         pages.add(new InstancesPage(controller, this), INSTANCES);
         pages.add(new LogsPage(controller), LOGS);
-        pages.add(new SettingsPage(controller), SETTINGS);
+        pages.add(new SettingsPage(controller, this), SETTINGS);
         JPanel center = new JPanel(new BorderLayout());
         center.setBackground(Theme.WHITE);
         center.add(pages, BorderLayout.CENTER);
@@ -115,6 +118,16 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         texts.add(Box.createVerticalStrut(2));
         texts.add(accountState);
         account.add(texts, BorderLayout.CENTER);
+        JLabel chevron = new JLabel(Icons.of(Icons.Kind.MORE, 16, Theme.INK_MUTED));
+        account.add(chevron, BorderLayout.EAST);
+        account.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        account.setToolTipText(I18n.t("account.menu"));
+        account.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                accountMenu().show(account, 0, -accountMenu.getPreferredSize().height - 6);
+            }
+        });
         side.add(account);
         return side;
     }
@@ -163,13 +176,72 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     }
 
     private void refreshAccount() {
-        if (BuildInfo.devMode()) {
-            accountName.setText(controller.settings.offlineName);
-            accountState.setText(I18n.t("account.offlineDev"));
-        } else {
-            accountName.setText(I18n.t("account.none"));
-            accountState.setText(I18n.t("account.soon"));
+        switch (controller.accountKind()) {
+            case MICROSOFT -> {
+                AccountManager.SavedAccount a = controller.microsoftAccount();
+                accountName.setText(a.name());
+                accountState.setText(I18n.t("account.microsoft"));
+            }
+            case OFFLINE -> {
+                accountName.setText(controller.settings.offlineName);
+                accountState.setText(I18n.t("account.offlineDev"));
+            }
+            case NONE -> {
+                accountName.setText(I18n.t("account.none"));
+                accountState.setText(I18n.t("account.signInHint"));
+            }
         }
+        repaint();
+    }
+
+    private JPopupMenu accountMenu;
+
+    /** Accounts to switch between, then sign-in and the account settings. */
+    private JPopupMenu accountMenu() {
+        accountMenu = new JPopupMenu();
+        AccountManager.SavedAccount current = controller.microsoftAccount();
+        for (AccountManager.SavedAccount a : controller.microsoftAccounts()) {
+            JMenuItem item = new JMenuItem(a.name(), a.equals(current) ? Icons.of(Icons.Kind.CHECK, 14, Theme.BLUE_500) : Icons.empty(14));
+            item.addActionListener(e -> controller.useAccount(a.id()));
+            accountMenu.add(item);
+        }
+        if (BuildInfo.devMode()) {
+            boolean offline = controller.accountKind() == AppController.AccountKind.OFFLINE;
+            JMenuItem item = new JMenuItem(I18n.t("account.offlineItem", controller.settings.offlineName),
+                    offline ? Icons.of(Icons.Kind.CHECK, 14, Theme.BLUE_500) : Icons.empty(14));
+            item.addActionListener(e -> controller.useOffline());
+            accountMenu.add(item);
+        }
+        if (accountMenu.getComponentCount() > 0) accountMenu.addSeparator();
+        JMenuItem add = new JMenuItem(I18n.t("account.add"), Icons.of(Icons.Kind.PLUS, 14, Theme.INK_MUTED));
+        add.addActionListener(e -> signIn());
+        accountMenu.add(add);
+        JMenuItem manage = new JMenuItem(I18n.t("account.manage"), Icons.of(Icons.Kind.SETTINGS, 14, Theme.INK_MUTED));
+        manage.addActionListener(e -> show(SETTINGS));
+        accountMenu.add(manage);
+        return accountMenu;
+    }
+
+    @Override
+    public void signIn() {
+        if (controller.accounts == null) {
+            JOptionPane.showMessageDialog(this, I18n.t("auth.unavailable"), I18n.t("error.title"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        new SignInDialog(this, controller).setVisible(true);
+    }
+
+    @Override
+    public void accountsChanged() {
+        refreshAccount();
+    }
+
+    @Override
+    public void signInRequired(String reason) {
+        if (reason != null) {
+            JOptionPane.showMessageDialog(this, reason, I18n.t("signin.title"), JOptionPane.INFORMATION_MESSAGE);
+        }
+        signIn();
     }
 
     private void idleStatus() {
@@ -261,6 +333,22 @@ public final class MainWindow extends JFrame implements Navigator, AppController
             Theme.antialias(g);
             g.setColor(Theme.BLUE_500);
             g.fillOval(0, 0, 38, 38);
+            java.awt.image.BufferedImage face = controller.face(controller.microsoftAccount());
+            if (face != null) {
+                // Pixel art: scale without smoothing, clipped to a rounded square like the game's own avatars.
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                g.setClip(new java.awt.geom.RoundRectangle2D.Float(0, 0, 38, 38, 12, 12));
+                g.drawImage(face, 0, 0, 38, 38, null);
+                g.dispose();
+                return;
+            }
+            if (controller.accountKind() == AppController.AccountKind.NONE) {
+                g.setColor(Theme.BLUE_50);
+                g.fillOval(0, 0, 38, 38);
+                Icons.of(Icons.Kind.USER, 20, Theme.BLUE_500).paintIcon(this, g, 9, 9);
+                g.dispose();
+                return;
+            }
             String name = accountName.getText();
             String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
             g.setFont(Theme.bold(16f));

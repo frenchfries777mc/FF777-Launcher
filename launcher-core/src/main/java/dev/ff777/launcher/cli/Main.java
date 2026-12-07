@@ -3,6 +3,9 @@ package dev.ff777.launcher.cli;
 import dev.ff777.launcher.BuildInfo;
 import dev.ff777.launcher.FF777Launcher;
 import dev.ff777.launcher.LauncherHome;
+import dev.ff777.launcher.auth.AccountManager;
+import dev.ff777.launcher.auth.AuthException;
+import dev.ff777.launcher.auth.DeviceCode;
 import dev.ff777.launcher.instance.Instance;
 import dev.ff777.launcher.launch.Account;
 import dev.ff777.launcher.launch.GameProcess;
@@ -18,16 +21,21 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * Command-line front end (milestone M2). The GUI (M3) uses the same {@link FF777Launcher} operations.
+ * Command-line front end. The GUI uses the same {@link FF777Launcher} and {@link AccountManager} operations.
  *
  * <pre>
  * ff777 versions [--snapshots] [--all]
  * ff777 install &lt;instance&gt; --version &lt;id&gt; [--loader auto|none|fabric|legacy-fabric] [--loader-version v]
  *               [--mods sodium,iris,...|none] [--mod-file path]... [--memory MiB]
  * ff777 list
- * ff777 launch &lt;instance&gt; --offline &lt;name&gt; [--server host[:port]] [--memory MiB] [--width w --height h] [--dry-run]
+ * ff777 login
+ * ff777 accounts [--select &lt;name&gt;]
+ * ff777 logout &lt;name&gt;
+ * ff777 launch &lt;instance&gt; [--account &lt;name&gt; | --offline &lt;name&gt;] [--server host[:port]] [--memory MiB]
+ *              [--width w --height h] [--dry-run]
  * </pre>
  */
 public final class Main {
@@ -74,6 +82,12 @@ public final class Main {
                 return list(launcher);
             case "launch":
                 return launch(launcher, args);
+            case "login":
+                return login(accounts(home, os));
+            case "accounts":
+                return listAccounts(accounts(home, os), args);
+            case "logout":
+                return logout(accounts(home, os), args);
             default:
                 throw new IllegalArgumentException("Unknown command: " + command + " (try: ff777 help)");
         }
@@ -133,16 +147,94 @@ public final class Main {
         return 0;
     }
 
+    private static AccountManager accounts(LauncherHome home, OsInfo os) throws IOException {
+        return AccountManager.official(home, os);
+    }
+
+    private static int login(AccountManager accounts) throws IOException {
+        DeviceCode code = accounts.beginLogin();
+        OUT.println("To sign in, open " + code.verificationUri() + " in a browser (phone or computer)");
+        OUT.println("and enter the code:  " + code.userCode());
+        OUT.println("Waiting... (Ctrl+C to cancel)");
+        try {
+            AccountManager.SavedAccount account = accounts.finishLogin(code, () -> false, step -> OUT.println("  " + switch (step) {
+                case XBOX -> "Signing in to Xbox Live";
+                case MINECRAFT -> "Signing in to Minecraft";
+                case PROFILE -> "Reading the Minecraft profile";
+            }));
+            OUT.println("Signed in as " + account.name() + (accounts.securelyStored(account)
+                    ? "" : " (no keyring found: the sign-in is saved in a file only you can read)"));
+            return 0;
+        } catch (AuthException e) {
+            OUT.println(explain(e));
+            return 1;
+        }
+    }
+
+    private static int listAccounts(AccountManager accounts, CliArgs args) throws IOException {
+        String select = args.option("select");
+        if (select != null) {
+            AccountManager.SavedAccount a = accounts.find(select)
+                    .orElseThrow(() -> new IllegalArgumentException("No account named " + select));
+            accounts.select(a.id());
+        }
+        UUID selected = accounts.selected().map(AccountManager.SavedAccount::id).orElse(null);
+        if (accounts.accounts().isEmpty()) OUT.println("No accounts. Sign in with: ff777 login");
+        for (AccountManager.SavedAccount a : accounts.accounts()) {
+            OUT.printf("%s %-16s %s  (%s)%n", a.id().equals(selected) ? "*" : " ", a.name(), a.id(), a.store());
+        }
+        return 0;
+    }
+
+    private static int logout(AccountManager accounts, CliArgs args) throws IOException {
+        String name = require(args.positional(1), "account name");
+        AccountManager.SavedAccount a = accounts.find(name).orElseThrow(() -> new IllegalArgumentException("No account named " + name));
+        accounts.remove(a.id());
+        OUT.println("Signed out " + a.name() + " and deleted its saved sign-in");
+        return 0;
+    }
+
+    /** One line a player can act on, for each {@link AuthException.Reason}. */
+    static String explain(AuthException e) {
+        return switch (e.reason) {
+            case CANCELLED -> "Sign-in cancelled.";
+            case CODE_EXPIRED -> "The code expired before it was entered. Run ff777 login again.";
+            case DECLINED -> "The permission request was declined on the Microsoft page.";
+            case SIGN_IN_AGAIN -> "The saved sign-in no longer works. Sign in again with: ff777 login";
+            case APP_NOT_APPROVED -> "Minecraft services do not accept FF777 Launcher yet: Microsoft has not approved its app ID. "
+                    + "Try again after the approval.";
+            case NO_XBOX_ACCOUNT -> "This Microsoft account has no Xbox profile. Sign in once at xbox.com to create one.";
+            case XBOX_UNAVAILABLE -> "Xbox Live is not available in this account's country or region.";
+            case ADULT_VERIFICATION -> "Korean accounts must complete age verification on xbox.com before playing.";
+            case CHILD_ACCOUNT -> "This is a child account: an adult must add it to a Microsoft family group.";
+            case NOT_OWNED -> "This account does not own Minecraft: Java Edition, or has not chosen a profile name at minecraft.net yet.";
+            case RATE_LIMITED -> "Too many sign-in attempts. Wait a few minutes and try again.";
+            case SERVICE_ERROR -> "Sign-in failed: " + e.getMessage();
+        };
+    }
+
     private static int launch(FF777Launcher launcher, CliArgs args) throws IOException, InterruptedException {
         String name = require(args.positional(1), "instance name");
         String offline = args.option("offline");
-        if (offline == null) {
-            throw new IllegalArgumentException("Microsoft sign-in arrives in a later milestone; for now use --offline <name> (development builds only)");
+        Account account;
+        if (offline != null) {
+            if (!BuildInfo.devMode()) {
+                throw new IllegalArgumentException("Offline accounts are only available in development builds (set FF777_DEV=1)");
+            }
+            account = Account.offline(offline);
+        } else {
+            AccountManager accounts = accounts(launcher.home, launcher.os);
+            String wanted = args.option("account");
+            AccountManager.SavedAccount saved = (wanted != null ? accounts.find(wanted) : accounts.selected())
+                    .orElseThrow(() -> new IllegalArgumentException(wanted != null
+                            ? "No account named " + wanted : "Not signed in. Run: ff777 login"));
+            try {
+                account = accounts.launchAccount(accounts.session(saved.id(), step -> { }));
+            } catch (AuthException e) {
+                OUT.println(explain(e));
+                return 1;
+            }
         }
-        if (!BuildInfo.devMode()) {
-            throw new IllegalArgumentException("Offline accounts are only available in development builds (set FF777_DEV=1)");
-        }
-        Account account = Account.offline(offline);
         LaunchOptions options = new LaunchOptions();
         options.server = args.option("server");
         options.memoryMb = intOption(args, "memory");
@@ -155,7 +247,7 @@ public final class Main {
             for (String part : command.redacted()) OUT.println("  " + part);
             return 0;
         }
-        OUT.println("Starting " + name + " as " + account.name() + " (offline)");
+        OUT.println("Starting " + name + " as " + account.name() + (account.offline() ? " (offline)" : ""));
         GameProcess process = GameProcess.start(command, OUT::println);
         Runtime.getRuntime().addShutdownHook(new Thread(process::stop));
         int exit = process.waitFor();
@@ -187,7 +279,11 @@ public final class Main {
         OUT.println("  ff777 install <instance> --version <id> [--loader auto|none|fabric|legacy-fabric] [--loader-version <v>]");
         OUT.println("                [--mods sodium,lithium,iris,...|none] [--mod-file <jar>]... [--memory <MiB>]");
         OUT.println("  ff777 list");
-        OUT.println("  ff777 launch <instance> --offline <name> [--server host[:port]] [--memory <MiB>] [--width <w> --height <h>] [--dry-run]");
+        OUT.println("  ff777 login                      sign in with a Microsoft account that owns Minecraft");
+        OUT.println("  ff777 accounts [--select <name>]");
+        OUT.println("  ff777 logout <name>");
+        OUT.println("  ff777 launch <instance> [--account <name>] [--server host[:port]] [--memory <MiB>] [--width <w> --height <h>] [--dry-run]");
+        if (BuildInfo.devMode()) OUT.println("               [--offline <name>]   development builds only");
         OUT.println();
         OUT.println("  --home <dir>   use another data folder (default: per-user app data, or FF777_HOME)");
         OUT.println("  Fabric instances get Sodium, Lithium, Iris and Fabric API unless --mods says otherwise.");

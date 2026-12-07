@@ -18,6 +18,14 @@ public record LaunchCommand(List<String> command, Path workingDir, String secret
         return out;
     }
 
+    /**
+     * Hides the access token in a line of game output: Minecraft 1.7 and older print the session ID, and players
+     * copy logs into bug reports.
+     */
+    public String mask(String line) {
+        return secret != null && secret.length() > 8 && line.contains(secret) ? line.replace(secret, "<hidden>") : line;
+    }
+
     @Override
     public String toString() {
         return String.join(" ", redacted());
