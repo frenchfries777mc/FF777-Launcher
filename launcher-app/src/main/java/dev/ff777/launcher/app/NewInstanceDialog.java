@@ -211,8 +211,10 @@ public final class NewInstanceDialog extends JDialog {
         String v = (String) version.getSelectedItem();
         String l = LOADERS[Math.max(0, loader.getSelectedIndex())];
         boolean vanilla = l.equals("none");
-        optimization.setEnabled(!vanilla && !l.equals("legacy-fabric"));
-        if (BundledMods.supports(v) && !vanilla && !l.equals("legacy-fabric")) {
+        // Sodium, Lithium and Iris are Fabric mods: not for Legacy Fabric, nor for "auto" on pre-Fabric versions.
+        boolean legacy = l.equals("legacy-fabric") || (l.equals("auto") && predatesFabric(v));
+        optimization.setEnabled(!vanilla && !legacy);
+        if (BundledMods.supports(v) && !vanilla) {
             ff777.setForeground(Theme.SUCCESS);
             ff777.setText("● " + I18n.t("new.ff777.included"));
         } else {
@@ -221,10 +223,20 @@ public final class NewInstanceDialog extends JDialog {
         }
     }
 
+    /** Fabric supports Minecraft from snapshot 18w43b (2018-10-24); older versions get Legacy Fabric or nothing. */
+    private boolean predatesFabric(String id) {
+        if (manifest == null || id == null) return false;
+        for (VersionManifest.Entry e : manifest.versions) {
+            if (e.id().equals(id)) return e.releaseTime() != null && e.releaseTime().compareTo("2018-10-24") < 0;
+        }
+        return false;
+    }
+
     private void submit() {
         if (!validateName() || version.getSelectedItem() == null || !version.isEnabled()) return;
         String l = LOADERS[Math.max(0, loader.getSelectedIndex())];
-        controller.install(name.getText().trim(), (String) version.getSelectedItem(), l, optimization.isSelected(),
+        controller.install(name.getText().trim(), (String) version.getSelectedItem(), l,
+                optimization.isEnabled() && optimization.isSelected(),
                 controller.settings.memoryMb, null);
         dispose();
     }

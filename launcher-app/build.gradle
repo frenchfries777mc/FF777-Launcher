@@ -25,7 +25,8 @@ application {
 }
 
 // The FF777 mod builds are shipped inside the launcher and installed into matching instances.
-def bundledMods = [':mod:v26_3']
+// Newest first. Each project builds FF777 for one Minecraft version (see PLAN.md §6).
+def bundledMods = [':mod:v26_3', ':mod:v1_20_4', ':mod:v1_16_5', ':mod:v1_8_9']
 bundledMods.each { evaluationDependsOn(it) }
 
 def bundleMods = tasks.register('bundleMods', Sync) {
@@ -33,7 +34,8 @@ def bundleMods = tasks.register('bundleMods', Sync) {
 	def index = new StringBuilder()
 	bundledMods.each { path ->
 		def p = project(path)
-		def jarTask = p.tasks.named('jar')
+		// Obfuscated versions (before 26.1) ship the jar remapped to intermediary names.
+		def jarTask = p.tasks.names.contains('remapJar') ? p.tasks.named('remapJar') : p.tasks.named('jar')
 		from(jarTask)
 		index.append("${p.property('minecraft_version')}=${p.base.archivesName.get()}-${project.version}.jar\n")
 	}

@@ -68,6 +68,11 @@ public interface GameView {
 		return 1f;
 	}
 
+	/** False on versions with no attack cooldown at all (before 1.9): cooldown displays are then hidden. */
+	default boolean hasAttackCooldown() {
+		return true;
+	}
+
 	/** True in first person, where the crosshair is shown. */
 	default boolean firstPerson() {
 		return true;

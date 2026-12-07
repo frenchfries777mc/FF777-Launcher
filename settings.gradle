@@ -16,6 +16,9 @@ include 'core'
 
 // Per-version mod adapters
 include 'mod:v26_3'
+include 'mod:v1_20_4'
+include 'mod:v1_16_5'
+include 'mod:v1_8_9'
 
 // Launcher logic: install, Java runtimes, loaders, mods, launch (command line until the GUI arrives)
 include 'launcher-core'

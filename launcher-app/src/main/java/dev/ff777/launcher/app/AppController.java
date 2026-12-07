@@ -282,7 +282,7 @@ public final class AppController {
                 request.memoryMb = memoryMb;
                 if (!optimizationMods) request.mods = List.of("fabric-api");
                 Path bundled = BundledMods.extract(gameVersion, launcher.home.cache().resolve("bundled-mods"));
-                if (bundled != null) request.fabricOnlyMods.add(bundled);
+                if (bundled != null) request.loaderOnlyMods.add(bundled);
                 Instance instance = launcher.install(request, uiProgress());
                 applyFirstPreset(instance);
                 SwingUtilities.invokeLater(() -> {

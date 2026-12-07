@@ -77,7 +77,7 @@ class HudLayoutTest {
 		}
 	}
 
-	static final class FakeGame implements GameView {
+	static class FakeGame implements GameView {
 		public int fps() {
 			return 144;
 		}
@@ -146,6 +146,24 @@ class HudLayoutTest {
 		}
 		int[] armor = layout.get(widgets.get(5));
 		assertEquals(427 - HudLayout.MARGIN, armor[0] + armor[2], "armor hugs the right edge");
+	}
+
+	@Test
+	void cooldownBarIsHiddenOnVersionsWithoutCooldown() {
+		CooldownWidget cooldown = new CooldownWidget();
+		cooldown.setEnabled(true);
+		FakeCanvas canvas = new FakeCanvas(427, 240);
+		HudContext modern = new HudContext(new FakeGame(), new ClickTracker(), new Lang(), 0, true);
+		assertTrue(cooldown.width(canvas, modern) > 0, "shown in the editor where a cooldown exists");
+		GameView legacy = new FakeGame() {
+			@Override
+			public boolean hasAttackCooldown() {
+				return false;
+			}
+		};
+		HudContext old = new HudContext(legacy, new ClickTracker(), new Lang(), 0, true);
+		assertEquals(0, cooldown.width(canvas, old), "1.8 has no cooldown: nothing to show, even in the editor");
+		assertEquals(0, cooldown.height(canvas, old));
 	}
 
 	@Test

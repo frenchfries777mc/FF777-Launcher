@@ -1,5 +1,11 @@
 allprojects {
 	repositories {
-		mavenCentral()
+		mavenCentral {
+			// Fabric artifacts live on Fabric's own maven; asking Central first only costs requests (and 429s).
+			content {
+				excludeGroupByRegex 'net\\.fabricmc.*'
+				excludeGroupByRegex 'net\\.legacyfabric.*'
+			}
+		}
 	}
 }

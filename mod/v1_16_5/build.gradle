@@ -1,0 +1,60 @@
+plugins {
+	// Pre-26 versions are obfuscated: the remapping flavour of Loom maps Mojang's official names back.
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base {
+	archivesName = "ff777-client-mc${project.minecraft_version}"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	implementation project(':core')
+}
+
+processResources {
+	def props = [version: project.version, mcVersion: project.minecraft_version, loaderVersion: project.loader_version, javaVersion: project.java_version]
+	inputs.properties props
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+// Ship core's classes and resources inside the mod jar (remapJar starts from this jar).
+jar {
+	from(project(':core').sourceSets.main.output)
+	from(rootProject.file('LICENSE')) {
+		rename { "LICENSE_ff777-client" }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = project.java_version as int
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(project.java_version)
+	targetCompatibility = JavaVersion.toVersion(project.java_version)
+}
+
+loom {
+	runs {
+		client {
+			runDir 'run/client'
+			programArgs '--username', 'FF777Dev'
+			if (project.hasProperty('quickJoin')) {
+				def (host, port) = project.property('quickJoin').toString().tokenize(':')
+				// 1.16.5 predates Quick Play: the old --server/--port arguments join directly.
+				programArgs '--server', host, '--port', port ?: '25565'
+			}
+		}
+		server {
+			runDir 'run/server'
+		}
+	}
+}

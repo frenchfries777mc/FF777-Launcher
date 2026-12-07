@@ -22,6 +22,9 @@ public final class CooldownWidget extends HudWidget {
 	}
 
 	private boolean visible(HudContext ctx) {
+		if (!ctx.game.hasAttackCooldown()) {
+			return false; // nothing to show on 1.8 and older, not even in the editor
+		}
 		return ctx.editing || alwaysShow.on() || value(ctx) < 1f;
 	}
 

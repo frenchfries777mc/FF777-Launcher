@@ -15,10 +15,10 @@ Early development. See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
 
 | Minecraft | FF777 mod | Sodium / Lithium | Iris |
 |---|---|---|---|
-| 26.3 | ✅ first version | ✅ | ✅ |
-| 1.20.4 | planned | ✅ | ✅ |
-| 1.16.5 | planned | ✅ | ✅ |
-| 1.8.9 (Legacy Fabric) | planned | ❌ | ❌ |
+| 26.3 | ✅ | ✅ | ✅ |
+| 1.20.4 | ✅ | ✅ | ✅ |
+| 1.16.5 | ✅ | ✅ | ✅ |
+| 1.8.9 (Legacy Fabric) | ✅ HUD and PvP modules | ❌ | ❌ |
 | any other version | launcher only | – | – |
 
 ## Fair play
@@ -47,6 +47,10 @@ the screen, so they survive resolution and GUI scale changes. Settings are saved
 | HUD | FPS, ping, CPS, coordinates, keystrokes, armor/durability, **session stats** (play time, distance, blocks placed/broken, top/average speed, deaths), **potion effects** (icon, level, time left; can replace the vanilla icons) |
 | PvP | **crosshair** (cross, T, dot, circle, X; length, gap, thickness, color, outline; color change on a confirmed hit), **combo** counter, **reach display** (distance of your last hit), **attack cooldown** bar, **PvP warnings** (low durability, totem used and totems left), **hitboxes** (vanilla F3+B from the menu) |
 | Utility | zoom, **speedometer** (blocks per second, session best, personal record), **block counter** (blocks or arrows left, warns when running low), **block outline** (color, opacity, thickness), **server rule presets** |
+
+The same modules and menu run on every supported version, built from one shared `core` with a thin adapter per
+version (`mod/v26_3`, `mod/v1_20_4`, `mod/v1_16_5`, `mod/v1_8_9`). Minecraft 1.8.9 has no attack cooldown, off-hand
+or totem, so the cooldown bar and totem warnings never appear there.
 
 ![Crosshair settings](docs/images/mod-crosshair.png)
 
@@ -163,6 +167,9 @@ FF777 Client는 두 부분으로 구성됩니다.
 | HUD | FPS, 핑, CPS, 좌표, 키스트로크, 장비 내구도, **세션 통계**(플레이 시간, 이동 거리, 설치·파괴 블록, 최고·평균 속도, 사망), **포션 효과**(아이콘, 레벨, 남은 시간 · 기본 효과 아이콘 대신 표시 가능) |
 | PvP | **크로스헤어**(십자·T자·점·원·X자, 길이·간격·두께·색·테두리, 적중 시 색 변화), **콤보**, **리치 표시**(마지막 적중 거리), **공격 쿨다운** 막대, **PvP 경고**(내구도 부족, 토템 사용·남은 토템), **히트박스**(바닐라 F3+B를 메뉴에서) |
 | 유틸리티 | 줌, **속도계**(초당 블록, 세션 최고, 개인 기록), **블록 카운터**(남은 블록·화살, 부족하면 경고), **블록 테두리**(색·불투명도·두께), **서버 규칙 프리셋** |
+
+26.3·1.20.4·1.16.5·1.8.9 모두 같은 모듈과 메뉴를 씁니다. 공통 `core`에 버전별 얇은 어댑터(`mod/v26_3`, `mod/v1_20_4`,
+`mod/v1_16_5`, `mod/v1_8_9`)를 붙인 구조입니다. 1.8.9에는 공격 쿨다운·왼손·토템이 없어서 쿨다운 막대와 토템 경고가 나오지 않습니다.
 
 모든 기능은 게임이 이미 알려 주는 정보를 *보여 주기만* 합니다. 콤보·리치 표시·적중 색은 서버가 모든 플레이어에게 보내는
 피격 애니메이션이 대상에게 시작됐을 때만 적중으로 셉니다. 공격 방식이나 닿는 거리는 전혀 바꾸지 않습니다. 속도 기록은 비행·

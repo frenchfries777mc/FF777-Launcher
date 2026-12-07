@@ -76,8 +76,11 @@ public final class FF777Launcher {
         public String loaderVersion;
         public List<String> mods;
         public final List<Path> localMods = new ArrayList<>();
-        /** Mod jars that are only installed when the instance ends up on Fabric (e.g. the bundled FF777 mod). */
-        public final List<Path> fabricOnlyMods = new ArrayList<>();
+        /**
+         * Mod jars that are only installed when the instance ends up with a mod loader, Fabric or Legacy Fabric
+         * (e.g. the bundled FF777 mod, built for exactly that Minecraft version).
+         */
+        public final List<Path> loaderOnlyMods = new ArrayList<>();
         public Integer memoryMb;
     }
 
@@ -131,6 +134,10 @@ public final class FF777Launcher {
         Files.createDirectories(modsDir);
         List<String> mods = request.mods;
         if (mods == null) mods = loader == LoaderType.FABRIC ? DEFAULT_MODS : List.of();
+        if (loader == LoaderType.LEGACY_FABRIC) {
+            // Fabric API is a Fabric (1.14+) library; FF777's 1.8.9 build needs only the loader.
+            mods = mods.stream().filter(m -> !m.equals("fabric-api")).toList();
+        }
         if (!mods.isEmpty()) {
             if (loader != LoaderType.FABRIC) {
                 progress.warn("Modrinth mods are only installed automatically on Fabric; skipped " + mods);
@@ -143,8 +150,8 @@ public final class FF777Launcher {
         }
         ModInstaller local = new ModInstaller(new ModrinthClient(http), downloader);
         for (Path jar : request.localMods) local.installLocal(instance, modsDir, jar, progress);
-        if (loader == LoaderType.FABRIC) {
-            for (Path jar : request.fabricOnlyMods) local.installLocal(instance, modsDir, jar, progress);
+        if (loader != LoaderType.NONE) {
+            for (Path jar : request.loaderOnlyMods) local.installLocal(instance, modsDir, jar, progress);
         }
 
         instances.save(instance);

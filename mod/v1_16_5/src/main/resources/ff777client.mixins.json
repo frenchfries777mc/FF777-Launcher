@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "dev.ff777.client.mixin",
+	"compatibilityLevel": "JAVA_8",
+	"client": [
+		"BlockItemMixin",
+		"ClientPacketListenerMixin",
+		"GameRendererMixin",
+		"GuiMixin",
+		"LevelRendererMixin",
+		"MinecraftAccessor",
+		"MouseHandlerMixin",
+		"MultiPlayerGameModeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

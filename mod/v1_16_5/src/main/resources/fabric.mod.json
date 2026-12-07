@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "ff777client",
+	"version": "${version}",
+	"name": "FF777 Client",
+	"description": "Customizable HUD, zoom and fair-play quality-of-life features.",
+	"authors": ["FF777 Client contributors"],
+	"contact": {},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.ff777.client.FF777Client"]
+	},
+	"mixins": [
+		{
+			"config": "ff777client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=${loaderVersion}",
+		"minecraft": "~${mcVersion}",
+		"java": ">=${javaVersion}",
+		"fabric": "*"
+	}
+}
