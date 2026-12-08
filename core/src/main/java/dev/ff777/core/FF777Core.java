@@ -7,6 +7,7 @@ import dev.ff777.core.module.BlockOutlineModule;
 import dev.ff777.core.module.CrosshairModule;
 import dev.ff777.core.module.HitboxesModule;
 import dev.ff777.core.module.HudStyleModule;
+import dev.ff777.core.module.LowHealthModule;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
 import dev.ff777.core.module.ZoomModule;
@@ -19,7 +20,13 @@ import dev.ff777.core.ui.ScreenHost;
 import dev.ff777.core.widget.ArmorWidget;
 import dev.ff777.core.widget.BlockCounterWidget;
 import dev.ff777.core.widget.ComboWidget;
+import dev.ff777.core.widget.CompassWidget;
 import dev.ff777.core.widget.CooldownWidget;
+import dev.ff777.core.widget.DeathPointWidget;
+import dev.ff777.core.widget.EnvironmentWidget;
+import dev.ff777.core.widget.ItemCooldownWidget;
+import dev.ff777.core.widget.MemoryWidget;
+import dev.ff777.core.widget.ServerInfoWidget;
 import dev.ff777.core.widget.EffectsWidget;
 import dev.ff777.core.widget.CoordinatesWidget;
 import dev.ff777.core.widget.CpsWidget;
@@ -68,6 +75,7 @@ public final class FF777Core {
 	private final BlockOutlineModule outline;
 	private final ServerPolicyModule policy;
 	private final HudStyleModule style;
+	private final LowHealthModule lowHealth;
 	private final HudProfiles profiles = new HudProfiles();
 	private boolean editorOpen;
 	private String policyHost;
@@ -84,6 +92,10 @@ public final class FF777Core {
 		modules.register(new PingWidget());
 		modules.register(new CpsWidget());
 		modules.register(new CoordinatesWidget());
+		modules.register(new EnvironmentWidget());
+		modules.register(new DeathPointWidget());
+		modules.register(new ServerInfoWidget());
+		modules.register(new MemoryWidget());
 		modules.register(new KeystrokesWidget());
 		modules.register(new ArmorWidget());
 		modules.register(new StatsWidget());
@@ -92,10 +104,13 @@ public final class FF777Core {
 		modules.register(new ComboWidget());
 		modules.register(new ReachWidget());
 		modules.register(new CooldownWidget());
+		modules.register(new ItemCooldownWidget());
+		lowHealth = modules.register(new LowHealthModule());
 		warnings = modules.register(new WarningsWidget());
 		modules.register(new HitboxesModule());
 		zoom = modules.register(new ZoomModule());
 		modules.register(new SpeedWidget());
+		modules.register(new CompassWidget());
 		modules.register(new BlockCounterWidget());
 		outline = modules.register(new BlockOutlineModule());
 		policy = modules.register(new ServerPolicyModule());
@@ -189,6 +204,12 @@ public final class FF777Core {
 			return;
 		}
 		HudContext ctx = hudContext(false);
+		try {
+			lowHealth.render(canvas, ctx);
+		} catch (RuntimeException e) {
+			lowHealth.setEnabled(false);
+			LOG.log(Level.WARNING, "Disabled the low health warning after an error", e);
+		}
 		notices.render(canvas, ctx.nowNanos);
 		Map<HudWidget, int[]> layout;
 		try {

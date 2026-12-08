@@ -26,6 +26,7 @@ public final class HudLayout {
 		List<HudWidget> rightCenter = new ArrayList<HudWidget>();
 		List<HudWidget> topRight = new ArrayList<HudWidget>();
 		List<HudWidget> belowCrosshair = new ArrayList<HudWidget>();
+		List<HudWidget> topCenter = new ArrayList<HudWidget>();
 		Map<HudWidget, int[]> sizes = new IdentityHashMap<HudWidget, int[]>();
 
 		for (HudWidget widget : widgets) {
@@ -46,6 +47,8 @@ public final class HudLayout {
 				topRight.add(widget);
 			} else if (widget.anchor() == HudWidget.Anchor.BELOW_CROSSHAIR) {
 				belowCrosshair.add(widget);
+			} else if (widget.anchor() == HudWidget.Anchor.TOP_CENTER) {
+				topCenter.add(widget);
 			} else {
 				topLeft.add(widget);
 			}
@@ -82,6 +85,13 @@ public final class HudLayout {
 		for (HudWidget widget : topRight) {
 			int[] size = sizes.get(widget);
 			out.put(widget, new int[] {screenWidth - MARGIN - size[0], y, size[0], size[1]});
+			y += size[1] + GAP;
+		}
+
+		y = MARGIN;
+		for (HudWidget widget : topCenter) {
+			int[] size = sizes.get(widget);
+			out.put(widget, new int[] {(screenWidth - size[0]) / 2, y, size[0], size[1]});
 			y += size[1] + GAP;
 		}
 

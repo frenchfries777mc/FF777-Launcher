@@ -25,6 +25,8 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.BowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.world.LightType;
+import net.minecraft.world.biome.Biome;
 
 /**
  * Game state for 1.8.9. Empty slots are {@code null} here, there is no off hand, attack cooldown or totem,
@@ -249,6 +251,70 @@ public final class McGameView implements GameView {
 		}
 		out.sort((a, b) -> Integer.compare(a.durationTicks, b.durationTicks));
 		return out;
+	}
+
+	@Override
+	public float yaw() {
+		ClientPlayerEntity p = mc().player;
+		return p == null ? 0f : p.yaw;
+	}
+
+	@Override
+	public float health() {
+		ClientPlayerEntity p = mc().player;
+		return p == null ? 20f : p.getHealth();
+	}
+
+	@Override
+	public float maxHealth() {
+		ClientPlayerEntity p = mc().player;
+		return p == null ? 20f : p.getMaxHealth();
+	}
+
+	@Override
+	public float absorption() {
+		ClientPlayerEntity p = mc().player;
+		return p == null ? 0f : p.getAbsorption();
+	}
+
+	@Override
+	public boolean hasItemCooldowns() {
+		return false;
+	}
+
+	@Override
+	public int playerCount() {
+		ClientPlayNetworkHandler connection = mc().getNetworkHandler();
+		return connection == null ? -1 : connection.getPlayerList().size();
+	}
+
+	@Override
+	public String dimension() {
+		ClientPlayerEntity p = mc().player;
+		return p == null ? null : "legacy:" + p.dimension;
+	}
+
+	@Override
+	public int blockLight() {
+		ClientPlayerEntity p = mc().player;
+		return p == null || mc().world == null ? -1 : mc().world.getLightAtPos(LightType.BLOCK, p.getBlockPos());
+	}
+
+	@Override
+	public int skyLight() {
+		ClientPlayerEntity p = mc().player;
+		return p == null || mc().world == null ? -1 : mc().world.getLightAtPos(LightType.SKY, p.getBlockPos());
+	}
+
+	/** 1.8.9 has no translated biome names; the F3 screen shows the English name too. */
+	@Override
+	public String biome() {
+		ClientPlayerEntity p = mc().player;
+		if (p == null || mc().world == null) {
+			return null;
+		}
+		Biome biome = mc().world.getBiome(p.getBlockPos());
+		return biome == null ? null : biome.name;
 	}
 
 	@Override

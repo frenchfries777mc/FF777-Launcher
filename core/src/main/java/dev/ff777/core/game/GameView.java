@@ -109,6 +109,61 @@ public interface GameView {
 		return null;
 	}
 
+	// ---- More player state (widgets added in 2026-12) ----
+
+	/** Where the player looks horizontally, Minecraft degrees: 0 = south, 90 = west, 180 = north, 270 = east. */
+	default float yaw() {
+		return 0f;
+	}
+
+	default float health() {
+		return 20f;
+	}
+
+	default float maxHealth() {
+		return 20f;
+	}
+
+	/** Extra golden hearts (absorption). */
+	default float absorption() {
+		return 0f;
+	}
+
+	/** Items on cooldown that the player carries (hotbar, off hand, inventory), each item once. */
+	default List<CooldownInfo> itemCooldowns() {
+		return Collections.emptyList();
+	}
+
+	/** False on versions without item cooldowns at all (before 1.9). */
+	default boolean hasItemCooldowns() {
+		return true;
+	}
+
+	/** Players in the tab list, or -1 when unknown. */
+	default int playerCount() {
+		return -1;
+	}
+
+	/** Dimension id such as "minecraft:overworld", or null. */
+	default String dimension() {
+		return null;
+	}
+
+	/** Block light (torches, lava...) at the player's feet, 0 to 15, or -1 when unknown. */
+	default int blockLight() {
+		return -1;
+	}
+
+	/** Sky light at the player's feet, 0 to 15, or -1 when unknown. */
+	default int skyLight() {
+		return -1;
+	}
+
+	/** Name of the biome the player stands in, in the player's language, or null. */
+	default String biome() {
+		return null;
+	}
+
 	// ---- Display toggles ----
 
 	/** Whether vanilla entity hitboxes (F3+B) are shown. */

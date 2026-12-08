@@ -22,7 +22,9 @@ public abstract class HudWidget extends Module {
 		/** Stacked downwards from the top-right corner (where vanilla shows status effects). */
 		TOP_RIGHT,
 		/** Centered horizontally, stacked downwards starting a little below the crosshair. */
-		BELOW_CROSSHAIR
+		BELOW_CROSSHAIR,
+		/** Centered horizontally, stacked downwards from the top edge (below the boss bars' usual spot is up to the player). */
+		TOP_CENTER
 	}
 
 	/**
@@ -135,7 +137,8 @@ public abstract class HudWidget extends Module {
 			return align;
 		}
 		if (!customPosition) {
-			return anchor == Anchor.TOP_LEFT ? Align.LEFT : anchor == Anchor.BELOW_CROSSHAIR ? Align.CENTER : Align.RIGHT;
+			return anchor == Anchor.TOP_LEFT ? Align.LEFT
+				: anchor == Anchor.BELOW_CROSSHAIR || anchor == Anchor.TOP_CENTER ? Align.CENTER : Align.RIGHT;
 		}
 		return relX < 0.34f ? Align.LEFT : relX > 0.66f ? Align.RIGHT : Align.CENTER;
 	}

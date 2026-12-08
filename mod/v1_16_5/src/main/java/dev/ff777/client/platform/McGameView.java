@@ -1,6 +1,7 @@
 package dev.ff777.client.platform;
 
 import dev.ff777.client.mixin.MinecraftAccessor;
+import dev.ff777.core.game.CooldownInfo;
 import dev.ff777.core.game.EffectInfo;
 import dev.ff777.core.game.EquipSlot;
 import dev.ff777.core.game.GameKey;
@@ -8,7 +9,10 @@ import dev.ff777.core.game.GameView;
 import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.game.ItemKind;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -16,6 +20,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -23,9 +30,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
 
 /** Game state for 1.16.5 (Java 8: no pattern matching or switch expressions). */
 public final class McGameView implements GameView {
@@ -255,6 +266,87 @@ public final class McGameView implements GameView {
 		}
 		out.sort((a, b) -> Integer.compare(a.durationTicks, b.durationTicks));
 		return out;
+	}
+
+	@Override
+	public float yaw() {
+		LocalPlayer p = mc().player;
+		return p == null ? 0f : p.yRot;
+	}
+
+	@Override
+	public float health() {
+		LocalPlayer p = mc().player;
+		return p == null ? 20f : p.getHealth();
+	}
+
+	@Override
+	public float maxHealth() {
+		LocalPlayer p = mc().player;
+		return p == null ? 20f : p.getMaxHealth();
+	}
+
+	@Override
+	public float absorption() {
+		LocalPlayer p = mc().player;
+		return p == null ? 0f : p.getAbsorptionAmount();
+	}
+
+	@Override
+	public List<CooldownInfo> itemCooldowns() {
+		LocalPlayer p = mc().player;
+		List<CooldownInfo> out = new ArrayList<CooldownInfo>();
+		if (p == null) {
+			return out;
+		}
+		ItemCooldowns cooldowns = p.getCooldowns();
+		Set<Item> seen = new HashSet<Item>();
+		Inventory inv = p.inventory;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (stack.isEmpty() || !cooldowns.isOnCooldown(stack.getItem())) {
+				continue;
+			}
+			if (seen.add(stack.getItem())) {
+				out.add(new CooldownInfo(stack, String.valueOf(Registry.ITEM.getKey(stack.getItem())), stack.getHoverName().getString(),
+					cooldowns.getCooldownPercent(stack.getItem(), 0f)));
+			}
+		}
+		return out;
+	}
+
+	@Override
+	public int playerCount() {
+		ClientPacketListener connection = mc().getConnection();
+		return connection == null ? -1 : connection.getOnlinePlayers().size();
+	}
+
+	@Override
+	public String dimension() {
+		return mc().level == null ? null : mc().level.dimension().location().toString();
+	}
+
+	@Override
+	public int blockLight() {
+		LocalPlayer p = mc().player;
+		return p == null || mc().level == null ? -1 : mc().level.getBrightness(LightLayer.BLOCK, p.blockPosition());
+	}
+
+	@Override
+	public int skyLight() {
+		LocalPlayer p = mc().player;
+		return p == null || mc().level == null ? -1 : mc().level.getBrightness(LightLayer.SKY, p.blockPosition());
+	}
+
+	@Override
+	public String biome() {
+		LocalPlayer p = mc().player;
+		if (p == null || mc().level == null) {
+			return null;
+		}
+		Biome biome = mc().level.getBiome(p.blockPosition());
+		ResourceLocation id = mc().level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getKey(biome);
+		return id == null ? null : new TranslatableComponent(Util.makeDescriptionId("biome", id)).getString();
 	}
 
 	@Override

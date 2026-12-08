@@ -18,6 +18,8 @@ public final class GameSession {
 	private int deaths;
 	private int totems;
 	private boolean wasDead;
+	private double[] deathPos;
+	private String deathDimension;
 
 	public void tick(final GameView game, long nowNanos) {
 		if (!game.inWorld()) {
@@ -32,6 +34,8 @@ public final class GameSession {
 		boolean dead = game.dead();
 		if (dead && !wasDead) {
 			deaths++;
+			deathPos = new double[] {game.x(), game.y(), game.z()};
+			deathDimension = game.dimension();
 		}
 		wasDead = dead;
 		int hurt = game.hurtTime();
@@ -52,6 +56,8 @@ public final class GameSession {
 		deaths = 0;
 		totems = 0;
 		wasDead = false;
+		deathPos = null;
+		deathDimension = null;
 		motion.reset();
 		combat.reset();
 	}
@@ -70,6 +76,20 @@ public final class GameSession {
 
 	public void onTotemUsed() {
 		totems++;
+	}
+
+	/** Where the player last died in this session ({x, y, z}), or null. */
+	public double[] deathPos() {
+		return deathPos == null ? null : deathPos.clone();
+	}
+
+	public String deathDimension() {
+		return deathDimension;
+	}
+
+	public void clearDeathPos() {
+		deathPos = null;
+		deathDimension = null;
 	}
 
 	public boolean inWorld() {

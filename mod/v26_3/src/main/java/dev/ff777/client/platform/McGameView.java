@@ -1,5 +1,6 @@
 package dev.ff777.client.platform;
 
+import dev.ff777.core.game.CooldownInfo;
 import dev.ff777.core.game.EffectInfo;
 import dev.ff777.core.game.EquipSlot;
 import dev.ff777.core.game.GameKey;
@@ -7,6 +8,8 @@ import dev.ff777.core.game.GameView;
 import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.game.ItemKind;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -22,7 +25,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ProjectileWeaponItem;
 
 public final class McGameView implements GameView {
@@ -260,6 +266,87 @@ public final class McGameView implements GameView {
 		}
 		ServerData server = mc.getCurrentServer();
 		return server == null ? null : server.ip;
+	}
+
+	@Override
+	public float yaw() {
+		LocalPlayer p = mc().player;
+		return p == null ? 0f : p.getYRot();
+	}
+
+	@Override
+	public float health() {
+		LocalPlayer p = mc().player;
+		return p == null ? 20f : p.getHealth();
+	}
+
+	@Override
+	public float maxHealth() {
+		LocalPlayer p = mc().player;
+		return p == null ? 20f : p.getMaxHealth();
+	}
+
+	@Override
+	public float absorption() {
+		LocalPlayer p = mc().player;
+		return p == null ? 0f : p.getAbsorptionAmount();
+	}
+
+	@Override
+	public List<CooldownInfo> itemCooldowns() {
+		LocalPlayer p = mc().player;
+		List<CooldownInfo> out = new ArrayList<>();
+		if (p == null) {
+			return out;
+		}
+		ItemCooldowns cooldowns = p.getCooldowns();
+		Set<String> seen = new HashSet<>();
+		Inventory inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (stack.isEmpty() || !cooldowns.isOnCooldown(stack)) {
+				continue;
+			}
+			String key = cooldowns.getCooldownGroup(stack).toString();
+			if (seen.add(key)) {
+				out.add(new CooldownInfo(stack, key, stack.getHoverName().getString(), cooldowns.getCooldownPercent(stack, 0f)));
+			}
+		}
+		return out;
+	}
+
+	@Override
+	public int playerCount() {
+		ClientPacketListener connection = mc().getConnection();
+		return connection == null ? -1 : connection.getListedOnlinePlayers().size();
+	}
+
+	@Override
+	public String dimension() {
+		return mc().level == null ? null : mc().level.dimension().identifier().toString();
+	}
+
+	@Override
+	public int blockLight() {
+		LocalPlayer p = mc().player;
+		return p == null || mc().level == null ? -1 : mc().level.getBrightness(LightLayer.BLOCK, p.blockPosition());
+	}
+
+	@Override
+	public int skyLight() {
+		LocalPlayer p = mc().player;
+		return p == null || mc().level == null ? -1 : mc().level.getBrightness(LightLayer.SKY, p.blockPosition());
+	}
+
+	@Override
+	public String biome() {
+		LocalPlayer p = mc().player;
+		if (p == null || mc().level == null) {
+			return null;
+		}
+		return mc().level.getBiome(p.blockPosition()).unwrapKey()
+			.map(key -> Component.translatable(key.identifier().toLanguageKey("biome")).getString())
+			.orElse(null);
 	}
 
 	@Override
