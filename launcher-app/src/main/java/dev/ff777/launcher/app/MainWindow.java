@@ -5,6 +5,9 @@ import dev.ff777.launcher.app.pages.HomePage;
 import dev.ff777.launcher.app.pages.ContentPage;
 import dev.ff777.launcher.app.pages.InstancesPage;
 import dev.ff777.launcher.app.pages.LogsPage;
+import dev.ff777.launcher.app.pages.ScreenshotsPage;
+import dev.ff777.launcher.app.pages.ServersPage;
+import dev.ff777.launcher.update.Updater;
 import dev.ff777.launcher.app.pages.SettingsPage;
 import dev.ff777.launcher.app.ui.Icons;
 import dev.ff777.launcher.app.ui.Logo;
@@ -49,6 +52,8 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     private final JLabel accountState = Ui.label("", Theme.regular(12f), Theme.INK_MUTED);
     private Timer noticeTimer;
     private ContentPage contentPage;
+    private ScreenshotsPage screenshotsPage;
+    private boolean updateShown;
 
     public MainWindow(AppController controller) {
         super("FF777 Launcher");
@@ -66,8 +71,11 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         pages.setOpaque(false);
         pages.add(new HomePage(controller, this), HOME);
         pages.add(new InstancesPage(controller, this), INSTANCES);
+        pages.add(new ServersPage(controller), SERVERS);
         contentPage = new ContentPage(controller, this);
         pages.add(contentPage, CONTENT);
+        screenshotsPage = new ScreenshotsPage(controller);
+        pages.add(screenshotsPage, SCREENSHOTS);
         pages.add(new LogsPage(controller), LOGS);
         pages.add(new SettingsPage(controller, this), SETTINGS);
         JPanel center = new JPanel(new BorderLayout());
@@ -81,6 +89,12 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         show(HOME);
         refreshAccount();
         idleStatus();
+        if (controller.settings.checkUpdates) {
+            // A moment after the window opens, so the check never slows the start.
+            Timer check = new Timer(4000, e -> controller.checkForUpdate(false));
+            check.setRepeats(false);
+            check.start();
+        }
     }
 
     private JComponent sidebar() {
@@ -107,7 +121,9 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         side.add(menu);
         addNav(side, HOME, Icons.Kind.HOME, I18n.t("nav.home"));
         addNav(side, INSTANCES, Icons.Kind.INSTANCES, I18n.t("nav.instances"));
+        addNav(side, SERVERS, Icons.Kind.SERVER, I18n.t("nav.servers"));
         addNav(side, CONTENT, Icons.Kind.CONTENT, I18n.t("nav.content"));
+        addNav(side, SCREENSHOTS, Icons.Kind.IMAGE, I18n.t("nav.screenshots"));
         addNav(side, LOGS, Icons.Kind.LOGS, I18n.t("nav.logs"));
         addNav(side, SETTINGS, Icons.Kind.SETTINGS, I18n.t("nav.settings"));
         side.add(Box.createVerticalGlue());
@@ -173,6 +189,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         cards.show(pages, page);
         nav.forEach((name, button) -> button.setSelected(name.equals(page)));
         if (page.equals(CONTENT)) contentPage.opened();
+        if (page.equals(SCREENSHOTS)) screenshotsPage.opened();
     }
 
     @Override
@@ -331,6 +348,30 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         });
         noticeTimer.setRepeats(false);
         noticeTimer.start();
+    }
+
+    @Override
+    public void updateAvailable(Updater.Release release) {
+        if (updateShown) return;
+        updateShown = true;
+        showUpdate(this, controller, release);
+    }
+
+    /** Offers a newer launcher: install it (signed builds) or open its release page. */
+    public static void showUpdate(java.awt.Component parent, AppController controller, Updater.Release release) {
+        boolean install = controller.canInstallUpdates() && release.installable();
+        String text = I18n.t(install ? "update.available" : "update.availableManual", release.version(), BuildInfo.VERSION);
+        Object[] options = install
+                ? new Object[]{I18n.t("update.install"), I18n.t("update.page"), I18n.t("update.later")}
+                : new Object[]{I18n.t("update.page"), I18n.t("update.later")};
+        int choice = JOptionPane.showOptionDialog(parent, text, I18n.t("update.title"), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
+        if (install && choice == 0) {
+            controller.installUpdate(release, () -> JOptionPane.showMessageDialog(parent,
+                    I18n.t("update.ready", release.version()), I18n.t("update.title"), JOptionPane.INFORMATION_MESSAGE));
+        } else if (choice == (install ? 1 : 0)) {
+            dev.ff777.launcher.app.ui.Links.open(release.pageUrl());
+        }
     }
 
     @Override

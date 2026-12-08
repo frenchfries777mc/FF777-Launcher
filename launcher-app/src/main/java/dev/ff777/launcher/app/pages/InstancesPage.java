@@ -48,7 +48,9 @@ public final class InstancesPage extends JPanel implements AppController.Listene
 
         FButton create = new FButton(I18n.t("instances.new"), Icons.of(Icons.Kind.PLUS, 16, Theme.WHITE), FButton.Style.PRIMARY);
         create.addActionListener(e -> nav.newInstance());
-        add(Ui.header(I18n.t("instances.title"), I18n.t("instances.subtitle"), create), BorderLayout.NORTH);
+        FButton importPack = new FButton(I18n.t("instances.import"), Icons.of(Icons.Kind.DOWNLOAD, 16, Theme.INK_MUTED), FButton.Style.GHOST);
+        importPack.addActionListener(e -> PackDialogs.importPack(this, controller));
+        add(Ui.header(I18n.t("instances.title"), I18n.t("instances.subtitle"), Ui.row(10, importPack, create)), BorderLayout.NORTH);
 
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         JPanel holder = Ui.transparent(new BorderLayout());
@@ -129,7 +131,7 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         texts.add(Box.createVerticalGlue());
         texts.add(titleRow);
         texts.add(Box.createVerticalStrut(4));
-        JLabel meta = Ui.label(HomePage.meta(instance), Theme.regular(13f), Theme.INK_MUTED);
+        JLabel meta = Ui.label(HomePage.meta(instance) + "  ·  " + HomePage.playLine(instance), Theme.regular(13f), Theme.INK_MUTED);
         meta.setAlignmentX(Component.LEFT_ALIGNMENT);
         texts.add(meta);
         texts.add(Box.createVerticalGlue());
@@ -171,6 +173,11 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         presets.addActionListener(e -> nav.presets(instance));
         JMenuItem folder = new JMenuItem(I18n.t("action.openFolder"));
         folder.addActionListener(e -> Ui.openFolder(controller.launcher.instances.gameDir(instance)));
+        JMenuItem export = new JMenuItem(I18n.t("instances.export"));
+        export.setEnabled(!controller.busy());
+        export.addActionListener(e -> PackDialogs.exportPack(this, controller, instance));
+        JMenuItem backups = new JMenuItem(I18n.t("instances.backups"));
+        backups.addActionListener(e -> BackupsDialog.show(this, controller, instance));
         JMenuItem repair = new JMenuItem(I18n.t("action.repair"));
         repair.setEnabled(!controller.busy() && !running);
         repair.addActionListener(e -> controller.repair(instance));
@@ -187,6 +194,8 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         menu.add(presets);
         menu.addSeparator();
         menu.add(folder);
+        menu.add(backups);
+        menu.add(export);
         menu.add(repair);
         menu.addSeparator();
         menu.add(delete);

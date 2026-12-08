@@ -40,7 +40,9 @@ User-Agent `FF777-Launcher/<version>` (no name, e-mail or device id), as with an
 | Microsoft (`login.microsoftonline.com`), Xbox Live (`user.auth.xboxlive.com`, `xsts.auth.xboxlive.com`), Minecraft services (`api.minecraftservices.com`) | Signing in, refreshing the sign-in, checking game ownership and profile | FF777's public app id and your tokens. Your password goes only to Microsoft, in your browser |
 | Mojang (`piston-meta.mojang.com`, `launchermeta.mojang.com`, `libraries.minecraft.net`, `resources.download.minecraft.net`, and the download addresses those lists give) | Installing Minecraft and Java, loading skins from Mojang's texture server | Which files to download |
 | Fabric (`meta.fabricmc.net`) and Legacy Fabric (`meta.legacyfabric.net`) and their library servers | Installing a mod loader | Minecraft and loader version |
-| Modrinth (`api.modrinth.com` and its file and image servers) | Installing default mods, searching and installing content, checking for updates | Search terms, Minecraft version and loader; for update checks (also when started from the crash helper), the SHA-512 hashes of the instance's content files (not the files) |
+| Modrinth (`api.modrinth.com` and its file and image servers) | Installing default mods, searching and installing content, checking for updates | Search terms, Minecraft version and loader; for update checks (also when started from the crash helper), and when exporting a modpack, the SHA-512 hashes of the instance's content files (not the files) |
+| GitHub (`api.github.com`, `github.com` and its download server) | Checking for a new launcher version (can be turned off in Settings) and downloading it when you choose to | Nothing besides the request itself |
+| The download addresses listed in a `.mrpack` you import (only `cdn.modrinth.com`, `github.com`, `raw.githubusercontent.com`, `gitlab.com`, over HTTPS) | Importing a modpack | Which files to download |
 
 The launcher opens your web browser only for a small, fixed list of sites (for example the Microsoft sign-in page,
 Modrinth project pages and graphics driver pages).
@@ -110,7 +112,9 @@ Minecraft 접속 토큰은 메모리에만 두고 디스크에 쓰지 않습니�
 | Microsoft, Xbox Live, Minecraft 서비스 | 로그인, 로그인 갱신, 게임 소유·프로필 확인 | FF777의 공개 앱 ID와 토큰. 비밀번호는 브라우저에서 Microsoft에만 입력 |
 | Mojang | Minecraft·Java 설치, Mojang 텍스처 서버의 스킨 | 받을 파일 |
 | Fabric·Legacy Fabric | 모드 로더 설치 | Minecraft·로더 버전 |
-| Modrinth | 기본 모드 설치, 콘텐츠 검색·설치, 업데이트 확인 | 검색어, Minecraft 버전, 로더. 업데이트 확인(크래시 도우미에서 시작한 경우 포함) 때는 인스턴스 콘텐츠 파일의 SHA-512 해시(파일 자체는 아님) |
+| Modrinth | 기본 모드 설치, 콘텐츠 검색·설치, 업데이트 확인 | 검색어, Minecraft 버전, 로더. 업데이트 확인(크래시 도우미에서 시작한 경우 포함) 때와 모드팩 내보내기 때는 인스턴스 콘텐츠 파일의 SHA-512 해시(파일 자체는 아님) |
+| GitHub | 새 런처 버전 확인(설정에서 끌 수 있음), 내가 선택했을 때 내려받기 | 요청 외에는 없음 |
+| 가져온 `.mrpack`에 적힌 다운로드 주소(HTTPS의 `cdn.modrinth.com`, `github.com`, `raw.githubusercontent.com`, `gitlab.com`만) | 모드팩 가져오기 | 받을 파일 |
 
 웹 브라우저는 정해진 몇몇 사이트(Microsoft 로그인 페이지, Modrinth 프로젝트 페이지, 그래픽 드라이버 페이지 등)만 엽니다.
 성능 프리셋을 추천하려고 게임 로그나 시스템(Linux는 `lspci`)에서 그래픽카드 이름을 읽지만, 이 정보는 컴퓨터 밖으로 나가지 않습니다.

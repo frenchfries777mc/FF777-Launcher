@@ -56,6 +56,10 @@ public final class SettingsPage extends JPanel implements AppController.Listener
         column.add(Box.createVerticalStrut(14));
         column.add(section(I18n.t("settings.account"), account()));
         column.add(Box.createVerticalStrut(14));
+        column.add(section(I18n.t("settings.backups"), backups()));
+        column.add(Box.createVerticalStrut(14));
+        column.add(section(I18n.t("settings.updates"), updates()));
+        column.add(Box.createVerticalStrut(14));
         column.add(section(I18n.t("settings.data"), data()));
         column.add(Box.createVerticalStrut(14));
         column.add(section(I18n.t("settings.about"), about()));
@@ -277,6 +281,55 @@ public final class SettingsPage extends JPanel implements AppController.Listener
         body.add(left(Ui.row(12, path, open)));
         body.add(Box.createVerticalStrut(6));
         body.add(left(Ui.label(I18n.t("settings.data.hint"), Theme.regular(13f), Theme.INK_MUTED)));
+        return body;
+    }
+
+    private JComponent backups() {
+        JPanel body = stack();
+        JCheckBox on = new JCheckBox(I18n.t("settings.backups.on"), controller.settings.worldBackups);
+        on.setOpaque(false);
+        javax.swing.JSpinner keep = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(controller.settings.backupKeep, 1, 50, 1));
+        keep.setPreferredSize(new Dimension(72, 34));
+        keep.setEnabled(on.isSelected());
+        on.addActionListener(e -> {
+            controller.settings.worldBackups = on.isSelected();
+            keep.setEnabled(on.isSelected());
+            controller.saveSettings();
+        });
+        keep.addChangeListener(e -> {
+            controller.settings.backupKeep = (Integer) keep.getValue();
+            controller.saveSettings();
+        });
+        body.add(left(on));
+        body.add(Box.createVerticalStrut(8));
+        body.add(left(Ui.row(10, Ui.label(I18n.t("settings.backups.keep"), Theme.regular(14f), Theme.INK), keep,
+                Ui.label(I18n.t("settings.backups.keepUnit"), Theme.regular(14f), Theme.INK))));
+        body.add(Box.createVerticalStrut(6));
+        body.add(left(Ui.label(I18n.t("settings.backups.hint"), Theme.regular(13f), Theme.INK_MUTED)));
+        return body;
+    }
+
+    private JComponent updates() {
+        JPanel body = stack();
+        JCheckBox auto = new JCheckBox(I18n.t("settings.updates.auto"), controller.settings.checkUpdates);
+        auto.setOpaque(false);
+        auto.addActionListener(e -> {
+            controller.settings.checkUpdates = auto.isSelected();
+            controller.saveSettings();
+        });
+        FButton check = new FButton(I18n.t("settings.updates.check"), Icons.of(Icons.Kind.REFRESH, 16, Theme.INK_MUTED), FButton.Style.GHOST);
+        check.addActionListener(e -> {
+            dev.ff777.launcher.update.Updater.Release pending = controller.pendingUpdate();
+            if (pending != null) {
+                dev.ff777.launcher.app.MainWindow.showUpdate(this, controller, pending);
+            } else {
+                controller.checkForUpdate(true);
+            }
+        });
+        body.add(left(Ui.row(16, auto, check)));
+        body.add(Box.createVerticalStrut(6));
+        body.add(left(Ui.label(I18n.t(controller.canInstallUpdates() ? "settings.updates.signed" : "settings.updates.manual"),
+                Theme.regular(13f), Theme.INK_MUTED)));
         return body;
     }
 

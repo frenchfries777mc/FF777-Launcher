@@ -13,7 +13,7 @@ import java.awt.geom.RoundRectangle2D;
 /** Small line icons drawn with Java2D, so they stay sharp at any scale and need no image files. */
 public final class Icons {
     public enum Kind { HOME, INSTANCES, LOGS, SETTINGS, PLUS, PLAY, STOP, FOLDER, MORE, CHECK, REFRESH, TRASH, COPY, USER,
-        CONTENT, SEARCH, DOWNLOAD, GAUGE, WARNING, EXTERNAL, LEFT, RIGHT }
+        CONTENT, SEARCH, DOWNLOAD, GAUGE, WARNING, EXTERNAL, LEFT, RIGHT, SERVER, IMAGE, ARCHIVE, UPLOAD }
 
     private Icons() {
     }
@@ -237,6 +237,49 @@ public final class Icons {
                     p.lineTo(16.5, 8.5);
                     p.moveTo(16.5, 3.5);
                     p.lineTo(9.5, 10.5);
+                    g.draw(p);
+                }
+                case SERVER -> {
+                    g.draw(new RoundRectangle2D.Float(3, 3.5f, 14, 5.5f, 2, 2));
+                    g.draw(new RoundRectangle2D.Float(3, 11, 14, 5.5f, 2, 2));
+                    g.fill(new Ellipse2D.Float(5.3f, 5.4f, 1.8f, 1.8f));
+                    g.fill(new Ellipse2D.Float(5.3f, 12.9f, 1.8f, 1.8f));
+                    g.draw(new java.awt.geom.Line2D.Float(10, 6.25f, 14.5f, 6.25f));
+                    g.draw(new java.awt.geom.Line2D.Float(10, 13.75f, 14.5f, 13.75f));
+                }
+                case IMAGE -> {
+                    g.draw(new RoundRectangle2D.Float(2.5f, 4, 15, 12, 3, 3));
+                    g.draw(new Ellipse2D.Float(5.5f, 6.5f, 3, 3));
+                    Path2D p = new Path2D.Float();
+                    p.moveTo(3, 14.5);
+                    p.lineTo(8, 10.5);
+                    p.lineTo(11, 13);
+                    p.lineTo(13.5, 10.5);
+                    p.lineTo(17, 13.5);
+                    g.draw(p);
+                }
+                case ARCHIVE -> {
+                    g.draw(new RoundRectangle2D.Float(2.5f, 3.5f, 15, 4, 1.5f, 1.5f));
+                    Path2D p = new Path2D.Float();
+                    p.moveTo(4, 7.5);
+                    p.lineTo(4, 16.5);
+                    p.lineTo(16, 16.5);
+                    p.lineTo(16, 7.5);
+                    p.moveTo(8, 11);
+                    p.lineTo(12, 11);
+                    g.draw(p);
+                }
+                case UPLOAD -> {
+                    Path2D p = new Path2D.Float();
+                    p.moveTo(10, 12.5);
+                    p.lineTo(10, 3.5);
+                    p.moveTo(6, 7.5);
+                    p.lineTo(10, 3.5);
+                    p.lineTo(14, 7.5);
+                    p.moveTo(3.5, 13);
+                    p.lineTo(3.5, 16.5);
+                    p.lineTo(16.5, 16.5);
+                    p.lineTo(16.5, 13);
                     g.draw(p);
                 }
                 case LEFT, RIGHT -> {

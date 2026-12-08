@@ -25,6 +25,11 @@ public final class Instance {
     /** Last performance preset applied by the launcher ({@code low}, {@code balanced}, {@code high}), or null. */
     public String preset;
 
+    /** Total time this instance's game has been running, in seconds (counted by the launcher). */
+    public long playSeconds;
+    /** When the game of this instance last stopped, in epoch milliseconds, or null if never played. */
+    public Long lastPlayed;
+
     /** A file the launcher put into the game folder: a mod, shader pack or resource pack. */
     public static final class InstalledMod {
         /** Modrinth project type for shader and resource packs; null for mods (and in files from older launchers). */

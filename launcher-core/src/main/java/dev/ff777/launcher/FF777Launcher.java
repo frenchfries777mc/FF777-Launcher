@@ -45,6 +45,11 @@ public final class FF777Launcher {
     }
     private final Downloader downloader;
 
+    /** Parallel, hash-checked downloads (shared with installs). */
+    public Downloader downloader() {
+        return downloader;
+    }
+
     public FF777Launcher(LauncherHome home, OsInfo os) {
         this.home = home;
         this.os = os;

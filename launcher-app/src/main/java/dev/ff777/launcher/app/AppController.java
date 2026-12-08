@@ -22,6 +22,11 @@ import dev.ff777.launcher.launch.LaunchCommand;
 import dev.ff777.launcher.launch.LaunchOptions;
 import dev.ff777.launcher.util.ProgressListener;
 import dev.ff777.launcher.version.VersionManifest;
+import dev.ff777.launcher.instance.WorldBackups;
+import dev.ff777.launcher.mods.Mrpack;
+import dev.ff777.launcher.mods.ModrinthClient;
+import dev.ff777.launcher.update.UpdateKey;
+import dev.ff777.launcher.update.Updater;
 
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
@@ -92,6 +97,10 @@ public final class AppController {
 
         /** Another page asked to show a kind of content (e.g. the crash helper asking for mod updates). */
         default void showContent(ContentType type, boolean installed, boolean checkUpdates) {
+        }
+
+        /** GitHub has a newer launcher than this one. */
+        default void updateAvailable(Updater.Release release) {
         }
     }
 
@@ -215,6 +224,12 @@ public final class AppController {
             fail(I18n.t("error.instances"), e);
         }
         instances = loaded;
+        for (Listener l : listeners) l.instancesChanged();
+    }
+
+    /** Favourite servers were added, changed or removed. */
+    public void serversChanged() {
+        saveSettings();
         for (Listener l : listeners) l.instancesChanged();
     }
 
@@ -707,6 +722,7 @@ public final class AppController {
             return;
         }
         output.add("[FF777] " + I18n.t("log.exited", code));
+        afterGame(instance.name, startedAt, System.currentTimeMillis());
         boolean[] byUser = new boolean[1];
         try {
             SwingUtilities.invokeAndWait(() -> {
@@ -736,6 +752,259 @@ public final class AppController {
             stopRequested = true;
             game.stop();
         }
+    }
+
+    // ---- play time and world backups ------------------------------------------------------------------------
+
+    /** Adds the session to the instance's play time and backs up the worlds that changed (on the install thread). */
+    private void afterGame(String name, long startedAt, long endedAt) {
+        long seconds = Math.max(0, (endedAt - startedAt) / 1000);
+        boolean backups = settings.worldBackups;
+        int keep = settings.backupKeep;
+        worker.submit(() -> {
+            try {
+                Instance i = launcher.instances.load(name);
+                i.playSeconds += seconds;
+                i.lastPlayed = endedAt;
+                launcher.instances.save(i);
+            } catch (IOException e) {
+                output.add("[FF777] WARNING: " + e.getMessage());
+            }
+            int saved = 0;
+            if (backups) {
+                try {
+                    Instance i = launcher.instances.load(name);
+                    Path dir = backupsDir(i);
+                    for (Path world : WorldBackups.changedWorlds(launcher.instances.gameDir(i), startedAt)) {
+                        WorldBackups.Backup b = WorldBackups.backup(world, dir, endedAt);
+                        WorldBackups.prune(dir, b.key(), keep);
+                        saved++;
+                    }
+                } catch (IOException e) {
+                    output.add("[FF777] WARNING: " + I18n.t("backup.failed", e.getMessage()));
+                }
+            }
+            int count = saved;
+            SwingUtilities.invokeLater(() -> {
+                reloadInstances();
+                if (count > 0) for (Listener l : listeners) l.notice(I18n.t("notice.backedUp", count, name), false);
+            });
+        });
+    }
+
+    public Path backupsDir(Instance instance) {
+        return launcher.instances.dir(instance.name).resolve("backups");
+    }
+
+    public List<WorldBackups.Backup> backups(Instance instance) {
+        try {
+            return WorldBackups.list(backupsDir(instance));
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    /** Backs up every world of the instance now. */
+    public void backupNow(Instance instance, Runnable onDone) {
+        int keep = settings.backupKeep;
+        change(instance, I18n.t("status.backingUp", instance.name), i -> {
+            int n = 0;
+            for (Path world : WorldBackups.changedWorlds(launcher.instances.gameDir(i), -1)) {
+                WorldBackups.Backup b = WorldBackups.backup(world, backupsDir(i), System.currentTimeMillis());
+                WorldBackups.prune(backupsDir(i), b.key(), keep);
+                n++;
+            }
+            return n;
+        }, n -> {
+            for (Listener l : listeners) l.notice(I18n.t("notice.backedUp", n, instance.name), false);
+            if (onDone != null) onDone.run();
+        }, I18n.t("error.backup"));
+    }
+
+    /** Unpacks a backup as a new world next to the others (never over an existing world). */
+    public void restoreBackup(Instance instance, WorldBackups.Backup backup, Runnable onDone) {
+        String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm").format(new java.util.Date(backup.time()));
+        String suffix = I18n.t("backup.restoredSuffix", when);
+        change(instance, null, i -> WorldBackups.restore(backup, launcher.instances.gameDir(i).resolve("saves"), suffix,
+                        "(restored " + when + ")"),
+                world -> {
+                    for (Listener l : listeners) l.notice(I18n.t("notice.restored", world.getFileName().toString()), false);
+                    if (onDone != null) onDone.run();
+                }, I18n.t("error.restore"));
+    }
+
+    // ---- modpacks ---------------------------------------------------------------------------------------------
+
+    /** Writes the instance as a Modrinth pack (.mrpack). */
+    public void exportPack(Instance instance, Path out, boolean includeOptions) {
+        if (busy() || instance == null) return;
+        setBusy(I18n.t("status.exporting", instance.name));
+        worker.submit(() -> {
+            try {
+                Instance i = launcher.instances.load(instance.name);
+                Mrpack.ExportResult r = Mrpack.export(i, launcher.instances.gameDir(i), new ModrinthClient(launcher.http()), out,
+                        includeOptions, uiProgress());
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    for (Listener l : listeners) {
+                        l.notice(I18n.t("notice.exported", out.getFileName().toString(), r.linked(), r.embedded()), false);
+                    }
+                });
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    fail(I18n.t("error.export"), e);
+                });
+            }
+        });
+    }
+
+    /** Reads a pack's index (in the background) so the player can see what it asks for before importing. */
+    public void readPack(Path file, Consumer<Mrpack.Pack> onRead) {
+        lookup(() -> Mrpack.read(file), onRead, e -> fail(I18n.t("error.import"), e));
+    }
+
+    /** Creates a new instance from a Modrinth pack. */
+    public void importPack(Path file, Mrpack.Pack pack, String name) {
+        if (busy()) return;
+        if (launcher.instances.exists(name)) {
+            fail(I18n.t("error.import"), new IOException(I18n.t("import.exists", name)));
+            return;
+        }
+        setBusy(I18n.t("status.importing", name));
+        Integer memory = settings.memoryMb;
+        worker.submit(() -> {
+            try {
+                FF777Launcher.InstallRequest request = new FF777Launcher.InstallRequest();
+                request.name = name;
+                request.gameVersion = pack.gameVersion();
+                request.loader = pack.loader();
+                request.loaderVersion = pack.loaderVersion();
+                request.mods = List.of(); // the pack says which mods it wants
+                request.memoryMb = memory;
+                Path bundled = BundledMods.extract(pack.gameVersion(), launcher.home.cache().resolve("bundled-mods"));
+                if (bundled != null) request.loaderOnlyMods.add(bundled);
+                Instance instance = launcher.install(request, uiProgress());
+                Path gameDir = launcher.instances.gameDir(instance);
+                List<String> written = Mrpack.apply(pack, file, gameDir, launcher.downloader(), uiProgress());
+                recordPackFiles(instance, gameDir, written);
+                launcher.instances.save(instance);
+                applyFirstPreset(instance);
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    settings.selectedInstance = name;
+                    saveSettings();
+                    reloadInstances();
+                    for (Listener l : listeners) l.notice(I18n.t("notice.imported", name), false);
+                });
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    reloadInstances();
+                    fail(I18n.t("error.import"), e);
+                });
+            }
+        });
+    }
+
+    /** Remembers which pack files came from Modrinth, so updates and the content page know them. */
+    private void recordPackFiles(Instance instance, Path gameDir, List<String> written) throws IOException {
+        Map<String, String> byHash = new HashMap<>();
+        Map<String, ContentType> types = new HashMap<>();
+        for (String path : written) {
+            int slash = path.indexOf('/');
+            if (slash < 0 || path.indexOf('/', slash + 1) >= 0) continue;
+            ContentType type = null;
+            for (ContentType t : ContentType.values()) {
+                if (t.folder.equals(path.substring(0, slash)) && t.accepts(path.substring(slash + 1))) type = t;
+            }
+            if (type == null) continue;
+            String hash = Hashing.hex(gameDir.resolve(path), "SHA-512");
+            byHash.put(hash, path.substring(slash + 1));
+            types.put(hash, type);
+        }
+        if (byHash.isEmpty()) return;
+        Map<String, ModrinthClient.ModVersion> known;
+        try {
+            known = new ModrinthClient(launcher.http()).versionsByHash(byHash.keySet());
+        } catch (IOException e) {
+            known = Map.of();
+        }
+        for (Map.Entry<String, String> e : byHash.entrySet()) {
+            if (instance.findFile(e.getValue()) != null) continue;
+            Instance.InstalledMod mod = new Instance.InstalledMod();
+            ContentType type = types.get(e.getKey());
+            ModrinthClient.ModVersion v = known.get(e.getKey());
+            mod.type = type == ContentType.MOD ? null : type.modrinthType;
+            mod.fileName = e.getValue();
+            mod.sha512 = e.getKey();
+            if (v != null) {
+                mod.source = "modrinth";
+                mod.projectId = v.projectId();
+                mod.versionId = v.versionId();
+                mod.versionNumber = v.versionNumber();
+                mod.versionType = v.versionType();
+            } else {
+                mod.source = "local";
+                mod.projectId = e.getValue();
+            }
+            instance.mods.add(mod);
+        }
+    }
+
+    // ---- launcher updates -------------------------------------------------------------------------------------
+
+    private Updater.Release pendingUpdate;
+
+    /** The newer release found by the last check, or null. */
+    public Updater.Release pendingUpdate() {
+        return pendingUpdate;
+    }
+
+    /** True when this build can install updates itself (it carries the release signing key). */
+    public boolean canInstallUpdates() {
+        return Updater.updatable(BuildInfo.VERSION) && UpdateKey.builtIn() != null;
+    }
+
+    /** Asks GitHub for a newer launcher. With {@code userAsked}, "up to date" and errors are reported too. */
+    public void checkForUpdate(boolean userAsked) {
+        if (!Updater.updatable(BuildInfo.VERSION)) {
+            if (userAsked) notice(I18n.t("update.devBuild"));
+            return;
+        }
+        lookup(() -> new Updater(launcher.http(), launcher.home).latest(), release -> {
+            if (release == null) {
+                if (userAsked) notice(I18n.t("update.noRelease"));
+            } else if (Updater.compare(release.version(), BuildInfo.VERSION) > 0) {
+                pendingUpdate = release;
+                for (Listener l : listeners) l.updateAvailable(release);
+            } else if (userAsked) {
+                notice(I18n.t("update.upToDate", BuildInfo.VERSION));
+            }
+        }, e -> {
+            if (userAsked) fail(I18n.t("error.updateCheck"), e);
+        });
+    }
+
+    /** Downloads and verifies the release; it starts the next time the launcher opens. */
+    public void installUpdate(Updater.Release release, Runnable onDone) {
+        if (busy() || release == null) return;
+        setBusy(I18n.t("status.updating.launcher", release.version()));
+        worker.submit(() -> {
+            try {
+                new Updater(launcher.http(), launcher.home).install(release, UpdateKey.builtIn(), uiProgress());
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    for (Listener l : listeners) l.notice(I18n.t("notice.updateReady", release.version()), false);
+                    if (onDone != null) onDone.run();
+                });
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    fail(I18n.t("error.update.launcher"), e);
+                });
+            }
+        });
     }
 
     // ---- helpers --------------------------------------------------------------------------------------------

@@ -16,3 +16,7 @@ run/
 # Secrets — never commit
 *.token
 secrets.properties
+
+# Release signing keys must never be committed (the public key is the only exception).
+*.key
+update-signing*

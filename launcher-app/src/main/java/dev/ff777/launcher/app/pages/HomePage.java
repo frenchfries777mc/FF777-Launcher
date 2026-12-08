@@ -39,6 +39,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
     private final JLabel heroCaption = Ui.label("", Theme.semiBold(12f), Theme.BLUE_300);
     private final JLabel heroName = Ui.label("", Theme.bold(32f), Theme.WHITE);
     private final JLabel heroMeta = Ui.label("", Theme.regular(14f), Theme.alpha(Theme.WHITE, 210));
+    private final JLabel heroPlay = Ui.label("", Theme.regular(13f), Theme.alpha(Theme.GOLD_300, 230));
     private final JPanel chips = Ui.transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final FButton play = new FButton("", Icons.of(Icons.Kind.PLAY, 18, Theme.INK), FButton.Style.ACCENT).radius(14);
     private final JComboBox<String> switcher = new JComboBox<>();
@@ -104,14 +105,16 @@ public final class HomePage extends JPanel implements AppController.Listener {
 
         JPanel left = Ui.transparent(null);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        for (JComponent c : new JComponent[]{heroCaption, heroName, heroMeta, chips}) c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        for (JComponent c : new JComponent[]{heroCaption, heroName, heroMeta, heroPlay, chips}) c.setAlignmentX(Component.LEFT_ALIGNMENT);
         left.add(Box.createVerticalGlue());
         left.add(heroCaption);
         left.add(Box.createVerticalStrut(6));
         left.add(heroName);
         left.add(Box.createVerticalStrut(6));
         left.add(heroMeta);
-        left.add(Box.createVerticalStrut(18));
+        left.add(Box.createVerticalStrut(4));
+        left.add(heroPlay);
+        left.add(Box.createVerticalStrut(14));
         left.add(chips);
         left.add(Box.createVerticalGlue());
         hero.add(left, BorderLayout.CENTER);
@@ -181,6 +184,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
             heroCaption.setText(I18n.t("home.welcome").toUpperCase());
             heroName.setText(I18n.t("home.empty.title"));
             heroMeta.setText(I18n.t("home.empty.text"));
+            heroPlay.setText(" ");
             play.setText(I18n.t("home.newInstance"));
             play.setIcon(Icons.of(Icons.Kind.PLUS, 18, Theme.INK));
             play.setStyle(FButton.Style.ACCENT);
@@ -194,6 +198,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
             heroCaption.setText(I18n.t("home.selected").toUpperCase());
             heroName.setText(selected.name);
             heroMeta.setText(meta(selected));
+            heroPlay.setText(playLine(selected));
             boolean ff777 = BundledMods.supports(selected.gameVersion) && hasFf777(selected);
             if (ff777) chips.add(heroChip("FF777 HUD", Theme.GOLD_300));
             if (selected.hasModFile("sodium")) chips.add(heroChip("Sodium", Theme.SUCCESS));
@@ -244,6 +249,13 @@ public final class HomePage extends JPanel implements AppController.Listener {
             FButton presets = new FButton(I18n.t("action.presets"), Icons.of(Icons.Kind.GAUGE, 16, Theme.INK_MUTED), FButton.Style.GHOST);
             presets.setEnabled(!thisRunning);
             presets.addActionListener(e -> nav.presets(selected));
+            if (!controller.settings.servers.isEmpty()) {
+                FButton servers = new FButton(I18n.t("home.joinServer"), Icons.of(Icons.Kind.SERVER, 16, Theme.BLUE_500), FButton.Style.GHOST);
+                servers.setEnabled(!controller.busy() && !running);
+                servers.addActionListener(e -> serverMenu(selected).show(servers, 0, servers.getHeight() + 4));
+                actions.add(servers);
+                actions.add(Box.createHorizontalStrut(10));
+            }
             actions.add(presets);
             actions.add(Box.createHorizontalStrut(10));
             actions.add(folder);
@@ -254,6 +266,31 @@ public final class HomePage extends JPanel implements AppController.Listener {
         }
         revalidate();
         repaint();
+    }
+
+    /** Favourite servers, joined with this instance (or the one saved for the server). */
+    private javax.swing.JPopupMenu serverMenu(Instance selected) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        for (dev.ff777.launcher.app.AppSettings.ServerEntry entry : controller.settings.servers) {
+            Instance target = selected;
+            if (entry.instance != null) {
+                target = null;
+                for (Instance i : controller.instances()) if (i.name.equals(entry.instance)) target = i;
+            }
+            Instance chosen = target;
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(entry.name + "  (" + entry.address + ")");
+            item.setEnabled(chosen != null);
+            item.addActionListener(e -> {
+                controller.select(chosen.name);
+                controller.play(chosen, entry.address);
+            });
+            menu.add(item);
+        }
+        menu.addSeparator();
+        javax.swing.JMenuItem manage = new javax.swing.JMenuItem(I18n.t("home.manageServers"));
+        manage.addActionListener(e -> nav.show(Navigator.SERVERS));
+        menu.add(manage);
+        return menu;
     }
 
     private static boolean hasFf777(Instance instance) {
@@ -277,6 +314,13 @@ public final class HomePage extends JPanel implements AppController.Listener {
         }
         sb.append(" · ").append(I18n.t("home.modCount", i.mods.size()));
         return sb.toString();
+    }
+
+    /** "Played 3h 12m · last today", or "Not played yet". */
+    public static String playLine(Instance i) {
+        if (i.lastPlayed == null) return I18n.t("play.never");
+        return I18n.t("play.time", dev.ff777.launcher.app.Fmt.duration(i.playSeconds),
+                dev.ff777.launcher.app.Fmt.day(i.lastPlayed, System.currentTimeMillis()));
     }
 
     private static JComponent heroChip(String text, Color dot) {

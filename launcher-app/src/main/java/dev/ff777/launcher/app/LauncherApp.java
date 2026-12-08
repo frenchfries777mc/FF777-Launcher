@@ -9,8 +9,16 @@ import dev.ff777.launcher.util.OsInfo;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import dev.ff777.launcher.BuildInfo;
+import dev.ff777.launcher.update.Updater;
+
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /** Entry point of the graphical launcher. */
 public final class LauncherApp {
@@ -22,6 +30,7 @@ public final class LauncherApp {
         System.setProperty("awt.useSystemAAFontSettings", "on");
         OsInfo os = OsInfo.current();
         LauncherHome home = LauncherHome.detect(os);
+        if (handOver(home, args)) return;
         Path settingsFile = home.root.resolve("launcher-settings.json");
         AppSettings settings = AppSettings.load(settingsFile);
         I18n.setLanguage(settings.language);
@@ -48,5 +57,45 @@ public final class LauncherApp {
             MainWindow window = new MainWindow(controller);
             window.setVisible(true);
         });
+    }
+
+    /**
+     * Starts a newer, signature-checked launcher version unpacked by the updater (see {@link Updater}) and returns
+     * true, or returns false to go on with this version. If the new version fails within a few seconds, it is marked
+     * as broken and this version starts instead, so a bad update never locks the player out.
+     */
+    private static boolean handOver(LauncherHome home, String[] args) {
+        if ("1".equals(System.getenv("FF777_NO_HANDOVER"))) return false;
+        // A version that fails is marked and the next newest one is tried; after three, this version starts.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Path version = Updater.installedNewer(home, BuildInfo.VERSION);
+            if (version == null) return false;
+            try {
+                if (start(version, args)) return true;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (IOException | RuntimeException e) {
+                // Marked as failed below.
+            }
+            Updater.markFailed(version);
+        }
+        return false;
+    }
+
+    /** Starts the launcher in {@code version}; false if it ended with an error within a few seconds. */
+    private static boolean start(Path version, String[] args) throws IOException, InterruptedException {
+        Path java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '\\' ? "javaw.exe" : "java");
+        if (!Files.isRegularFile(java)) java = Path.of(System.getProperty("java.home"), "bin", "java");
+        List<String> command = new ArrayList<>();
+        command.add(java.toString());
+        command.add("-cp");
+        command.add(version.resolve("lib").toAbsolutePath() + File.separator + "*");
+        command.add(LauncherApp.class.getName());
+        command.addAll(List.of(args));
+        ProcessBuilder builder = new ProcessBuilder(command).inheritIO();
+        builder.environment().put("FF777_NO_HANDOVER", "1");
+        Process process = builder.start();
+        return !(process.waitFor(6, TimeUnit.SECONDS) && process.exitValue() != 0);
     }
 }

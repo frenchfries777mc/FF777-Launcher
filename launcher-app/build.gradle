@@ -51,3 +51,71 @@ sourceSets.main.resources.srcDir(files(layout.buildDirectory.dir('generated/bund
 test {
 	useJUnitPlatform()
 }
+
+// ---- release signing (see docs/RELEASING.md) ----------------------------------------------------------------
+// The private key lives outside the repository (default ~/.ff777/update-signing.key, or FF777_UPDATE_KEY);
+// only the public key is committed, in launcher-core. Launchers built with it install signed updates only.
+def updateKeyFile = { ->
+	def env = System.getenv('FF777_UPDATE_KEY')
+	env ? new File(env) : new File(System.getProperty('user.home'), '.ff777/update-signing.key')
+}
+def updatePublicKeyFile = { ->
+	def env = System.getenv('FF777_UPDATE_PUB')
+	env ? new File(env) : rootProject.file('launcher-core/src/main/resources/dev/ff777/launcher/update-key.pub')
+}
+
+tasks.register('generateUpdateKey') {
+	group = 'release'
+	description = 'Creates the Ed25519 release signing key (private half outside the repository).'
+	doLast {
+		def keyFile = updateKeyFile()
+		if (keyFile.exists()) throw new GradleException("A signing key already exists at ${keyFile}; refusing to replace it.")
+		def pair = java.security.KeyPairGenerator.getInstance('Ed25519').generateKeyPair()
+		keyFile.parentFile.mkdirs()
+		keyFile.text = Base64.encoder.encodeToString(pair.private.encoded) + '\n'
+		try {
+			java.nio.file.Files.setPosixFilePermissions(keyFile.toPath(),
+					java.nio.file.attribute.PosixFilePermissions.fromString('rw-------'))
+		} catch (UnsupportedOperationException ignored) {
+			// Windows: the file is in the user's own profile folder.
+		}
+		def pub = updatePublicKeyFile()
+		pub.parentFile.mkdirs()
+		pub.text = '# FF777 Launcher release signing key (Ed25519, public half)\n' + Base64.encoder.encodeToString(pair.public.encoded) + '\n'
+		println "Private key: ${keyFile}  (back it up; never commit or share it)"
+		println "Public key:  ${pub}  (commit this file)"
+	}
+}
+
+tasks.register('signDistZip') {
+	group = 'release'
+	description = 'Signs the distribution zip for the launcher updater (writes <zip>.sig).'
+	dependsOn tasks.named('distZip')
+	doLast {
+		def zip = tasks.named('distZip').get().archiveFile.get().asFile
+		def keyFile = updateKeyFile()
+		if (!keyFile.exists()) throw new GradleException("No signing key at ${keyFile}; run generateUpdateKey first.")
+		def key = java.security.KeyFactory.getInstance('Ed25519')
+				.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Base64.decoder.decode(keyFile.text.trim())))
+		def signer = java.security.Signature.getInstance('Ed25519')
+		signer.initSign(key)
+		zip.withInputStream { input ->
+			byte[] buffer = new byte[65536]
+			int n
+			while ((n = input.read(buffer)) > 0) signer.update(buffer, 0, n)
+		}
+		byte[] signature = signer.sign()
+		// Check against the public key the launcher is built with, so a mismatched key is caught before release.
+		def pubFile = updatePublicKeyFile()
+		if (!pubFile.exists()) throw new GradleException("No public key at ${pubFile}; the launcher could not verify this release.")
+		def pubText = pubFile.readLines().findAll { !it.trim().isEmpty() && !it.trim().startsWith('#') }.join('')
+		def publicKey = java.security.KeyFactory.getInstance('Ed25519')
+				.generatePublic(new java.security.spec.X509EncodedKeySpec(Base64.decoder.decode(pubText)))
+		def verifier = java.security.Signature.getInstance('Ed25519')
+		verifier.initVerify(publicKey)
+		verifier.update(zip.bytes)
+		if (!verifier.verify(signature)) throw new GradleException('The signing key does not match the public key in the build.')
+		new File(zip.path + '.sig').text = Base64.encoder.encodeToString(signature) + '\n'
+		println "Signed ${zip.name} -> ${zip.name}.sig"
+	}
+}

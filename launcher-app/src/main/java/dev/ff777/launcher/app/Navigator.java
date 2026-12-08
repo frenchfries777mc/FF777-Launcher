@@ -4,7 +4,9 @@ package dev.ff777.launcher.app;
 public interface Navigator {
     String HOME = "home";
     String INSTANCES = "instances";
+    String SERVERS = "servers";
     String CONTENT = "content";
+    String SCREENSHOTS = "screenshots";
     String LOGS = "logs";
     String SETTINGS = "settings";
 
