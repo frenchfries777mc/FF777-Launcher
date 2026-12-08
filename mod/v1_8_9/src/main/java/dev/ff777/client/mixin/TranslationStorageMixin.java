@@ -25,5 +25,6 @@ abstract class TranslationStorageMixin {
 		translations.put("key.category.ff777client.main", "FF777 Client");
 		translations.put("key.ff777client.menu", korean ? "FF777 메뉴 열기" : "Open FF777 menu");
 		translations.put("key.ff777client.zoom", korean ? "줌" : "Zoom");
+		translations.put("key.ff777client.freelook", korean ? "자유 시점" : "Free look");
 	}
 }

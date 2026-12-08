@@ -3,6 +3,9 @@ package dev.ff777.client.mixin;
 import dev.ff777.client.FF777Client;
 import dev.ff777.core.FF777Core;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.entity.Entity;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,5 +24,26 @@ abstract class GameRendererMixin {
 		if (multiplier != 1f) {
 			cir.setReturnValue(cir.getReturnValueF() * multiplier);
 		}
+	}
+
+	// Free look: the camera uses its own angles; the player (and what the server sees) keeps its rotation.
+	@Redirect(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;yaw:F", opcode = Opcodes.GETFIELD))
+	private float ff777$freeLookYaw(Entity entity) {
+		return FF777Client.freeLookCamera(entity) ? FF777Core.get().freeLook().yaw() : entity.yaw;
+	}
+
+	@Redirect(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;prevYaw:F", opcode = Opcodes.GETFIELD))
+	private float ff777$freeLookPrevYaw(Entity entity) {
+		return FF777Client.freeLookCamera(entity) ? FF777Core.get().freeLook().yaw() : entity.prevYaw;
+	}
+
+	@Redirect(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;pitch:F", opcode = Opcodes.GETFIELD))
+	private float ff777$freeLookPitch(Entity entity) {
+		return FF777Client.freeLookCamera(entity) ? FF777Core.get().freeLook().pitch() : entity.pitch;
+	}
+
+	@Redirect(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;prevPitch:F", opcode = Opcodes.GETFIELD))
+	private float ff777$freeLookPrevPitch(Entity entity) {
+		return FF777Client.freeLookCamera(entity) ? FF777Core.get().freeLook().pitch() : entity.prevPitch;
 	}
 }

@@ -13,6 +13,8 @@ import dev.ff777.core.module.TabPingModule;
 import dev.ff777.core.module.LowHealthModule;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
+import dev.ff777.core.module.FreeLookModule;
+import dev.ff777.core.module.ToggleSneakModule;
 import dev.ff777.core.module.ZoomModule;
 import dev.ff777.core.policy.ServerPolicyModule;
 import dev.ff777.core.policy.ServerRule;
@@ -73,6 +75,8 @@ public final class FF777Core {
 	private final GameSession session = new GameSession();
 	private final Notices notices = new Notices();
 	private final ZoomModule zoom;
+	private final FreeLookModule freeLook;
+	private final ToggleSneakModule toggleSneak;
 	private final CrosshairModule crosshair;
 	private final EffectsWidget effects;
 	private final WarningsWidget warnings;
@@ -116,6 +120,8 @@ public final class FF777Core {
 		warnings = modules.register(new WarningsWidget());
 		modules.register(new HitboxesModule());
 		zoom = modules.register(new ZoomModule());
+		freeLook = modules.register(new FreeLookModule());
+		toggleSneak = modules.register(new ToggleSneakModule());
 		modules.register(new SpeedWidget());
 		modules.register(new CompassWidget());
 		modules.register(new BlockCounterWidget());
@@ -175,6 +181,14 @@ public final class FF777Core {
 
 	public ZoomModule zoom() {
 		return zoom;
+	}
+
+	public FreeLookModule freeLook() {
+		return freeLook;
+	}
+
+	public ToggleSneakModule toggleSneak() {
+		return toggleSneak;
 	}
 
 	public GameSession session() {

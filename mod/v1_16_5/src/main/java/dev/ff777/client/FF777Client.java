@@ -11,8 +11,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -24,6 +26,9 @@ public final class FF777Client implements ClientModInitializer {
 	private static final String CATEGORY = "key.category.ff777client.main";
 	private static KeyMapping menuKey;
 	private static KeyMapping zoomKey;
+	private static KeyMapping freeLookKey;
+	private static boolean cameraApplied;
+	private static CameraType cameraBefore;
 	private static boolean smoothCameraApplied;
 	private static boolean smoothCameraBefore;
 
@@ -41,6 +46,7 @@ public final class FF777Client implements ClientModInitializer {
 
 		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.zoom", GLFW.GLFW_KEY_C, CATEGORY));
+		freeLookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.freelook", GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
 
 		HudRenderCallback.EVENT.register((poseStack, tickDelta) -> {
 			Minecraft mc = Minecraft.getInstance();
@@ -67,9 +73,38 @@ public final class FF777Client implements ClientModInitializer {
 					core.openMenu();
 				}
 			}
+			// Every sneak press is counted (and drained, so presses never pile up while the module is off).
+			while (mc.options.keyShift.consumeClick()) {
+				core.toggleSneak().onSneakPressed();
+			}
 			updateSmoothCamera(mc, core);
+			updateFreeLook(mc, core);
 			core.onTick();
 		});
+	}
+
+	/** Free look: third person while the key is held, then back to the camera the player had. */
+	private static void updateFreeLook(Minecraft mc, FF777Core core) {
+		LocalPlayer player = mc.player;
+		boolean down = freeLookKey != null && player != null && mc.screen == null && freeLookKey.isDown();
+		if (!core.freeLook().update(down, player == null ? 0f : player.yRot, player == null ? 0f : player.xRot)) {
+			return;
+		}
+		if (core.freeLook().isLooking()) {
+			cameraBefore = mc.options.getCameraType();
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cameraApplied = true;
+		} else if (cameraApplied) {
+			mc.options.setCameraType(cameraBefore);
+			cameraApplied = false;
+		}
+	}
+
+	/** True while free look owns the camera of the local player. */
+	public static boolean freeLookCamera() {
+		FF777Core core = FF777Core.get();
+		Minecraft mc = Minecraft.getInstance();
+		return core != null && core.freeLook().isLooking() && mc.player != null && mc.getCameraEntity() == mc.player;
 	}
 
 	/** Zoom key state as seen by the FOV hook; ignored while any screen is open. */

@@ -1,5 +1,6 @@
 {
 	"key.category.ff777client.main": "FF777 Client",
 	"key.ff777client.menu": "FF777 메뉴 열기",
-	"key.ff777client.zoom": "줌"
+	"key.ff777client.zoom": "줌",
+	"key.ff777client.freelook": "자유 시점"
 }

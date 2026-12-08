@@ -18,9 +18,12 @@ public final class FF777Client implements ClientModInitializer {
 	/** Created on first use; GameOptionsMixin adds them to the controls list before options are loaded. */
 	public static final KeyBinding MENU_KEY = new KeyBinding("key.ff777client.menu", Keyboard.KEY_RSHIFT, CATEGORY);
 	public static final KeyBinding ZOOM_KEY = new KeyBinding("key.ff777client.zoom", Keyboard.KEY_C, CATEGORY);
+	public static final KeyBinding FREE_LOOK_KEY = new KeyBinding("key.ff777client.freelook", Keyboard.KEY_LMENU, CATEGORY);
 
 	private static boolean smoothCameraApplied;
 	private static boolean smoothCameraBefore;
+	private static boolean perspectiveApplied;
+	private static int perspectiveBefore;
 
 	@Override
 	public void onInitializeClient() {
@@ -46,8 +49,36 @@ public final class FF777Client implements ClientModInitializer {
 				core.openMenu();
 			}
 		}
+		// Every sneak press is counted (and drained, so presses never pile up while the module is off).
+		while (mc.options.sneakKey.wasPressed()) {
+			core.toggleSneak().onSneakPressed();
+		}
 		updateSmoothCamera(mc, core);
+		updateFreeLook(mc, core);
 		core.onTick();
+	}
+
+	/** Free look: third person while the key is held, then back to the view the player had. */
+	private static void updateFreeLook(MinecraftClient mc, FF777Core core) {
+		boolean down = mc.player != null && mc.currentScreen == null && FREE_LOOK_KEY.isPressed();
+		if (!core.freeLook().update(down, mc.player == null ? 0f : mc.player.yaw, mc.player == null ? 0f : mc.player.pitch)) {
+			return;
+		}
+		if (core.freeLook().isLooking()) {
+			perspectiveBefore = mc.options.perspective;
+			mc.options.perspective = 1;
+			perspectiveApplied = true;
+		} else if (perspectiveApplied) {
+			mc.options.perspective = perspectiveBefore;
+			perspectiveApplied = false;
+		}
+	}
+
+	/** True while free look owns the camera of the local player. */
+	public static boolean freeLookCamera(Object entity) {
+		FF777Core core = FF777Core.get();
+		MinecraftClient mc = MinecraftClient.getInstance();
+		return core != null && core.freeLook().isLooking() && mc.player != null && entity == mc.player;
 	}
 
 	/** Zoom key state as seen by the FOV hook; ignored while any screen is open. */

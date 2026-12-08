@@ -11,8 +11,8 @@
 		{
 			"name": "Hypixel",
 			"hosts": ["hypixel.net"],
-			"disable": ["reach"],
-			"reason": "Shows the distance to other players; Hypixel judges modifications by advantage, so FF777 stays on the safe side."
+			"disable": ["reach", "freelook"],
+			"reason": "Reach shows the distance to other players and free look lets you see around you without turning; Hypixel judges modifications by advantage, so FF777 stays on the safe side."
 		}
 	]
 }

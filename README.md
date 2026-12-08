@@ -4,7 +4,7 @@
 
 A Minecraft client made of two parts:
 
-- **FF777 mod**: a Fabric mod with a customizable HUD (FPS, coordinates, keystrokes, CPS, session stats, effects, …), zoom, a crosshair editor and fair-play PvP/bridging helpers.
+- **FF777 mod**: a Fabric mod with a customizable HUD (FPS, coordinates, keystrokes, CPS, session stats, effects, …), zoom, free look, a crosshair editor, better chat and fair-play PvP/bridging helpers.
 - **FF777 Launcher**: a one-click launcher that installs the right Java, Minecraft, Fabric, the FF777 mod and performance/graphics mods (Sodium, Lithium, Iris) for you.
 
 > Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
@@ -46,17 +46,25 @@ are, and the one you drag snaps to the screen edges, the center lines and the ot
 outline when it overlaps). Scroll the mouse wheel over a widget to resize it (50–200%). Hover a widget to see its name
 and size, right-click it for its settings, **Normal size** or to hide it, use
 **Widgets** to show or hide any HUD widget and **Undo** to step back (**Reset** also puts every size back to 100%). Positions are kept relative to the screen, so
-they survive resolution and GUI scale changes. Settings are saved in `config/ff777client.json`.
+they survive resolution and GUI scale changes. In the editor the arrow keys move the selected widget by one pixel
+(Shift: ten), each widget can keep its left, center or right edge in place when its text changes width, and the
+**Profile** button switches between five layouts (Default, PvP, Building, Recording, Other). **HUD style** sets the theme
+(FF777 navy, black, white, gold or your own colors), background opacity, text shadow, rounded corners and a gold border
+for every widget at once. Settings are saved in `config/ff777client.json`.
 
 | Group | Modules |
 |---|---|
-| HUD | FPS, ping, CPS, coordinates, keystrokes, armor/durability, **session stats** (play time, distance, blocks placed/broken, top/average speed, deaths), **potion effects** (icon, level, time left; can replace the vanilla icons) |
-| PvP | **crosshair** (cross, T, dot, circle, X; length, gap, thickness, color, outline; color change on a confirmed hit), **combo** counter, **reach display** (distance of your last hit), **attack cooldown** bar, **PvP warnings** (low durability, totem used and totems left), **hitboxes** (vanilla F3+B from the menu) |
-| Utility | zoom, **speedometer** (blocks per second, session best, personal record), **block counter** (blocks or arrows left, warns when running low), **block outline** (color, opacity, thickness), **server rule presets** |
+| HUD | **HUD style**, FPS, ping, CPS, coordinates, keystrokes, armor/durability, **session stats** (play time, distance, blocks placed/broken, top/average speed, deaths), **potion effects** (icon, level, time left; can replace the vanilla icons), **compass** strip, **environment** (light level and biome, as on F3), **death point** (coordinates, distance and direction of your last death), **server info** (address, players, time connected), **memory** |
+| PvP | **crosshair** (cross, T, dot, circle, X; length, gap, thickness, color, outline; color change on a confirmed hit), **combo** counter, **reach display** (distance of your last hit), **attack cooldown** bar, **PvP warnings** (low durability, totem used and totems left), **item cooldowns** (ender pearl, shield, …), **low health** glow, **hitboxes** (vanilla F3+B from the menu) |
+| Utility | zoom, **free look** (hold Left Alt to look around in third person without turning), **toggle sneak** (press sneak once to keep sneaking, again to stop), **speedometer** (blocks per second, session best, personal record), **block counter** (blocks or arrows left, warns when running low), **block outline** (color, opacity, thickness), **better chat** (timestamps, repeated messages folded as (x3), longer history, a **Copy** button that lists recent messages), **tab list ping numbers**, **screenshot helper** (preview right after taking one, image copied to the clipboard), **server rule presets** |
 
 The same modules and menu run on every supported version, built from one shared `core` with a thin adapter per
 version (`mod/v26_3`, `mod/v1_20_4`, `mod/v1_16_5`, `mod/v1_8_9`). Minecraft 1.8.9 has no attack cooldown, off-hand
 or totem, so the cooldown bar and totem warnings never appear there.
+
+Free look and toggle sneak are **off by default**. Free look moves only the camera: your player's rotation, which is
+what the server sees and what you attack with, does not change. Toggle sneak only follows your own presses of the sneak
+key and turns itself off when you leave the world or die; it never sneaks for you (no auto-sneak at edges).
 
 ![Crosshair settings](docs/images/mod-crosshair.png)
 
@@ -66,7 +74,7 @@ reach or how you attack. Speed records ignore flying, elytra, riding, knockback 
 
 **Server rule presets** turn some modules off while you play on certain servers and bring them back when you leave
 (your own choice is never changed). The built-in rules are FF777's own conservative defaults, **not statements by the
-servers**, and are kept short on purpose: for now only Hypixel, where the reach display is turned off. You can add your
+servers**, and are kept short on purpose: for now only Hypixel, where the reach display and free look are turned off. You can add your
 own rules in the config file:
 
 ```json
@@ -78,7 +86,9 @@ own rules in the config file:
 ```
 
 A host also matches its subdomains. Module ids: `fps`, `ping`, `cps`, `coordinates`, `keystrokes`, `armor`, `stats`,
-`effects`, `crosshair`, `combo`, `reach`, `cooldown`, `warnings`, `hitboxes`, `zoom`, `speed`, `blocks`, `outline`.
+`effects`, `crosshair`, `combo`, `reach`, `cooldown`, `itemcooldown`, `lowhealth`, `warnings`, `hitboxes`, `zoom`,
+`freelook`, `togglesneak`, `speed`, `compass`, `blocks`, `outline`, `environment`, `deathpoint`, `serverinfo`, `memory`,
+`chat`, `tabping`, `screenshot`, `hudstyle`.
 
 ![Server rule presets](docs/images/mod-server-rules.png)
 
@@ -91,9 +101,11 @@ A host also matches its subdomains. Module ids: `fps`, `ping`, `cps`, `coordinat
 launcher-app/build/install/ff777-launcher/bin/ff777-launcher
 ```
 
-The window has five pages: **Home** (big PLAY button for the selected instance), **Instances** (create, select,
-reinstall, delete), **Content** (mods, shaders and resource packs), **Logs** (install and game output) and **Settings**
-(language, memory, data folder). Creating an
+The window has seven pages: **Home** (big PLAY button for the selected instance, its play time, and quick join for
+favourite servers), **Instances** (create, select, reinstall, delete, world backups, modpack import and export),
+**Servers** (favourite servers: join directly with the instance you picked), **Content** (mods, shaders and resource
+packs), **Screenshots** (gallery of every instance's screenshots: preview, copy, open, delete), **Logs** (install and
+game output) and **Settings** (language, memory, data folder, backups, updates). Creating an
 instance installs Minecraft, the matching Java runtime from Mojang, Fabric (or Legacy Fabric for 1.3.1 - 1.13.2) and,
 on Fabric, Sodium, Lithium, Iris and Fabric API from Modrinth, plus the FF777 mod where it exists for that version.
 Every download is checked against its published hash. Data lives in `~/.local/share/ff777-launcher` (Linux) or
@@ -117,6 +129,19 @@ Shader packs show Modrinth's performance tags next to what suits your graphics c
 matching Sodium options in one step, leaving key bindings and everything else alone. The launcher reads the graphics
 card from the game's own log (or asks the system) and marks the preset that suits the computer; new instances start
 with it.
+
+**Modpacks**: an instance can be exported as a Modrinth `.mrpack`. Files Modrinth knows are linked (not copied), the
+rest and `config/` go in as overrides, and `options.txt` only if you tick it. Importing checks every path (only mods,
+shaders, resource packs, config and similar folders), allows downloads only over HTTPS from Modrinth, GitHub and GitLab,
+and checks every file against its hash.
+
+**Play time and backups**: the launcher counts play time and last played per instance. After you play, it backs up the
+worlds you changed into `backups/<instance>` as zip files (keeps the newest 5 by default; can be turned off), and
+**World backups…** restores one into a new world folder, never over the current one.
+
+**Updates**: the launcher looks for a new release on GitHub (can be turned off). It installs an update by itself only
+when the release is signed with the project's Ed25519 key and the signature checks out; otherwise it only shows a link
+to the release page. See [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ![Crash helper](docs/images/launcher-crash.png)
 
@@ -157,7 +182,7 @@ and [TwelveMonkeys ImageIO](https://github.com/haraldk/TwelveMonkeys) (WebP imag
 
 FF777 Client는 두 부분으로 구성됩니다.
 
-- **FF777 모드**: HUD(FPS, 좌표, 키스트로크, CPS 등) 커스터마이즈, 줌, 공정한 범위의 PvP·브릿징 보조 기능을 제공하는 Fabric 모드
+- **FF777 모드**: HUD(FPS, 좌표, 키스트로크, CPS 등) 커스터마이즈, 줌, 자유 시점, 채팅 개선, 공정한 범위의 PvP·브릿징 보조 기능을 제공하는 Fabric 모드
 - **FF777 런처**: Java, Minecraft, Fabric, FF777 모드, 최적화·그래픽 모드(Sodium, Lithium, Iris)를 버전에 맞게 자동으로 설치하고 실행하는 런처
 
 공식 Minecraft 제품이 아니며 Mojang 또는 Microsoft와 관련이 없습니다. FF777에는 자체 서버·사용 통계·추적이 없습니다([개인정보 안내](PRIVACY.md#한국어)). 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
@@ -169,24 +194,31 @@ FF777 Client는 두 부분으로 구성됩니다.
 있고, 옮기는 위젯은 화면 가장자리·가운데·다른 위젯에 자석처럼 붙습니다(금색 안내선, 겹치면 빨간 테두리). 위젯 위에서
 마우스 휠을 굴리면 크기가 바뀝니다(50~200%). 마우스를 올리면 위젯 이름과 크기가 보이고, 우클릭하면 설정, **크기 100%로**,
 숨기기를 할 수 있습니다. **위젯** 버튼으로 HUD 위젯을 켜고 끄고, **되돌리기**로 방금 한 일을 취소합니다(**초기화**는 크기도
-100%로 되돌립니다). 위치는 화면 비율로 저장되어 해상도나 GUI 크기를 바꿔도 유지됩니다. 설정은 `config/ff777client.json`에 저장됩니다.
+100%로 되돌립니다). 위치는 화면 비율로 저장되어 해상도나 GUI 크기를 바꿔도 유지됩니다. 편집 화면에서 방향키로 선택한 위젯을
+1픽셀씩(Shift는 10픽셀) 옮길 수 있고, 글자 폭이 바뀔 때 왼쪽·가운데·오른쪽 중 어느 쪽을 고정할지 고를 수 있으며, **프로필** 버튼으로
+다섯 가지 배치(기본·PvP·건축·녹화·기타)를 바꿔 씁니다. **HUD 스타일**은 모든 위젯의 테마(FF777 남색·검정·흰색·금색·직접 지정),
+배경 불투명도, 글자 그림자, 둥근 모서리, 금색 테두리를 한 번에 정합니다. 설정은 `config/ff777client.json`에 저장됩니다.
 
 | 분류 | 모듈 |
 |---|---|
-| HUD | FPS, 핑, CPS, 좌표, 키스트로크, 장비 내구도, **세션 통계**(플레이 시간, 이동 거리, 설치·파괴 블록, 최고·평균 속도, 사망), **포션 효과**(아이콘, 레벨, 남은 시간 · 기본 효과 아이콘 대신 표시 가능) |
-| PvP | **크로스헤어**(십자·T자·점·원·X자, 길이·간격·두께·색·테두리, 적중 시 색 변화), **콤보**, **리치 표시**(마지막 적중 거리), **공격 쿨다운** 막대, **PvP 경고**(내구도 부족, 토템 사용·남은 토템), **히트박스**(바닐라 F3+B를 메뉴에서) |
-| 유틸리티 | 줌, **속도계**(초당 블록, 세션 최고, 개인 기록), **블록 카운터**(남은 블록·화살, 부족하면 경고), **블록 테두리**(색·불투명도·두께), **서버 규칙 프리셋** |
+| HUD | **HUD 스타일**, FPS, 핑, CPS, 좌표, 키스트로크, 장비 내구도, **세션 통계**(플레이 시간, 이동 거리, 설치·파괴 블록, 최고·평균 속도, 사망), **포션 효과**(아이콘, 레벨, 남은 시간 · 기본 효과 아이콘 대신 표시 가능), **나침반** 띠, **환경**(밝기·바이옴, F3과 같음), **사망 위치**(마지막으로 죽은 곳의 좌표·거리·방향), **서버 정보**(주소, 접속자 수, 접속 시간), **메모리** |
+| PvP | **크로스헤어**(십자·T자·점·원·X자, 길이·간격·두께·색·테두리, 적중 시 색 변화), **콤보**, **리치 표시**(마지막 적중 거리), **공격 쿨다운** 막대, **PvP 경고**(내구도 부족, 토템 사용·남은 토템), **아이템 쿨다운**(엔더 진주, 방패 등), **체력 부족** 경고, **히트박스**(바닐라 F3+B를 메뉴에서) |
+| 유틸리티 | 줌, **자유 시점**(왼쪽 Alt를 누른 동안 몸은 그대로 두고 3인칭으로 둘러보기), **토글 웅크리기**(웅크리기 키를 한 번 누르면 고정, 다시 누르면 해제), **속도계**(초당 블록, 세션 최고, 개인 기록), **블록 카운터**(남은 블록·화살, 부족하면 경고), **블록 테두리**(색·불투명도·두께), **채팅 개선**(시간 표시, 반복 메시지 (x3)로 묶기, 더 긴 기록, 최근 메시지를 골라 복사하는 **복사** 버튼), **탭 목록 핑 숫자**, **스크린샷 도우미**(찍은 직후 미리 보기, 클립보드로 복사), **서버 규칙 프리셋** |
 
 26.3·1.20.4·1.16.5·1.8.9 모두 같은 모듈과 메뉴를 씁니다. 공통 `core`에 버전별 얇은 어댑터(`mod/v26_3`, `mod/v1_20_4`,
 `mod/v1_16_5`, `mod/v1_8_9`)를 붙인 구조입니다. 1.8.9에는 공격 쿨다운·왼손·토템이 없어서 쿨다운 막대와 토템 경고가 나오지 않습니다.
+
+자유 시점과 토글 웅크리기는 **기본으로 꺼져 있습니다**. 자유 시점은 카메라만 움직이고, 서버가 보는 시선이자 공격 방향인 플레이어의
+회전은 바뀌지 않습니다. 토글 웅크리기는 내가 웅크리기 키를 누를 때만 바뀌고, 월드를 나가거나 죽으면 풀립니다. 대신 웅크려
+주지 않습니다(모서리 자동 웅크리기 없음).
 
 모든 기능은 게임이 이미 알려 주는 정보를 *보여 주기만* 합니다. 콤보·리치 표시·적중 색은 서버가 모든 플레이어에게 보내는
 피격 애니메이션이 대상에게 시작됐을 때만 적중으로 셉니다. 공격 방식이나 닿는 거리는 전혀 바꾸지 않습니다. 속도 기록은 비행·
 겉날개·탈것·넉백·순간이동을 빼고 재므로 공정하게 비교할 수 있습니다.
 
 **서버 규칙 프리셋**은 특정 서버에서 일부 모듈을 잠시 끄고, 서버를 나가면 다시 켭니다(직접 고른 설정은 바뀌지 않습니다).
-기본 규칙은 FF777이 정한 보수적인 기본값이며 **서버의 공식 입장이 아닙니다**. 일부러 적게 두었고, 지금은 Hypixel에서 리치 표시를
-끄는 규칙 하나뿐입니다. 설정 파일의 `serverpolicy.rules`에 직접 규칙을 추가할 수 있습니다(위 영어 설명의 예시 참고, 하위 도메인도
+기본 규칙은 FF777이 정한 보수적인 기본값이며 **서버의 공식 입장이 아닙니다**. 일부러 적게 두었고, 지금은 Hypixel에서 리치 표시와
+자유 시점을 끄는 규칙 하나뿐입니다. 설정 파일의 `serverpolicy.rules`에 직접 규칙을 추가할 수 있습니다(위 영어 설명의 예시 참고, 하위 도메인도
 함께 적용됩니다).
 
 ### 런처
@@ -196,8 +228,10 @@ FF777 Client는 두 부분으로 구성됩니다.
 launcher-app/build/install/ff777-launcher/bin/ff777-launcher
 ```
 
-화면은 **홈**(선택한 인스턴스의 큰 PLAY 버튼), **인스턴스**(만들기·선택·다시 설치·삭제), **콘텐츠**(모드·셰이더·리소스팩),
-**로그**(설치·게임 기록), **설정**(언어, 메모리, 저장 위치) 다섯 페이지입니다. 인스턴스를 만들면 Minecraft, 버전에 맞는 Java(Mojang 제공),
+화면은 **홈**(선택한 인스턴스의 큰 PLAY 버튼, 플레이 시간, 즐겨찾는 서버 바로 접속), **인스턴스**(만들기·선택·다시 설치·삭제,
+월드 백업, 모드팩 가져오기·내보내기), **서버**(즐겨찾는 서버를 고른 인스턴스로 바로 접속), **콘텐츠**(모드·셰이더·리소스팩),
+**스크린샷**(모든 인스턴스의 스크린샷 모아 보기: 미리 보기·복사·열기·삭제), **로그**(설치·게임 기록), **설정**(언어, 메모리,
+저장 위치, 백업, 업데이트) 일곱 페이지입니다. 인스턴스를 만들면 Minecraft, 버전에 맞는 Java(Mojang 제공),
 Fabric(1.3.1~1.13.2는 Legacy Fabric), 그리고 Fabric이면 Modrinth에서 Sodium·Lithium·Iris·Fabric API와,
 해당 버전용이 있으면 FF777 모드까지 설치합니다. 모든 파일은 공개된 해시값으로 검증합니다. 화면은 한국어와 영어를 지원합니다.
 
@@ -215,6 +249,16 @@ Fabric(1.3.1~1.13.2는 Legacy Fabric), 그리고 Fabric이면 Modrinth에서 Sod
 **성능 프리셋**(저사양·균형·고사양)은 시야·시뮬레이션 거리, 입자, 그래픽 품질과 그에 맞는 Sodium 설정을 한 번에 바꾸고 키 설정 등
 나머지는 그대로 둡니다. 그래픽카드는 게임 로그(없으면 시스템 정보)에서 읽어 이 PC에 맞는 프리셋을 추천하고, 새 인스턴스는 그
 프리셋으로 시작합니다.
+
+**모드팩**: 인스턴스를 Modrinth `.mrpack`으로 내보낼 수 있습니다. Modrinth에 있는 파일은 복사하지 않고 링크로 넣고, 나머지와
+`config/`는 덮어쓰기 파일로 넣으며, `options.txt`는 선택했을 때만 넣습니다. 가져올 때는 모든 경로를 확인하고(모드·셰이더·
+리소스팩·설정 등 정해진 폴더만), Modrinth·GitHub·GitLab에서 HTTPS로만 받으며, 모든 파일을 해시로 검증합니다.
+
+**플레이 시간과 백업**: 인스턴스마다 플레이 시간과 마지막 플레이를 기록합니다. 게임을 끝내면 바뀐 월드를 `backups/<인스턴스>`에
+zip으로 백업하고(기본 최근 5개 보관, 끌 수 있음), **월드 백업…**에서 새 월드 폴더로 복원합니다. 지금 월드를 덮어쓰지 않습니다.
+
+**업데이트**: GitHub에서 새 버전을 확인합니다(끌 수 있음). 프로젝트의 Ed25519 키로 서명되고 서명이 맞는 릴리스만 스스로
+설치하고, 그렇지 않으면 릴리스 페이지 링크만 보여 줍니다. [`docs/RELEASING.md`](docs/RELEASING.md)를 참고하세요.
 
 게임이 오류로 꺼지면 **크래시 도우미**가 로그와 크래시 리포트를 읽어 무슨 일이 있었는지, 어떤 모드가 원인인지 쉬운 말로 알려
 주고(필요한 모드 없음, 다른 버전용 모드, 모드 충돌, 믹스인 실패, 메모리 부족, 그래픽 드라이버, 셰이더, 손상된 파일), 모드 끄기·

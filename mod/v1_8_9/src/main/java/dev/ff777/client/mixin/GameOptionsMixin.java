@@ -16,7 +16,7 @@ abstract class GameOptionsMixin {
 	private void ff777$addKeys(CallbackInfo ci) {
 		GameOptions options = (GameOptions) (Object) this;
 		if (!Arrays.asList(options.allKeys).contains(FF777Client.MENU_KEY)) {
-			options.allKeys = ArrayUtils.addAll(options.allKeys, FF777Client.MENU_KEY, FF777Client.ZOOM_KEY);
+			options.allKeys = ArrayUtils.addAll(options.allKeys, FF777Client.MENU_KEY, FF777Client.ZOOM_KEY, FF777Client.FREE_LOOK_KEY);
 		}
 	}
 }

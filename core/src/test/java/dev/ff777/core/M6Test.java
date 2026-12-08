@@ -186,7 +186,7 @@ class M6Test {
 			assertTrue(rule.builtIn);
 			assertFalse(rule.disable.contains(ServerPolicyModule.ID));
 		}
-		assertEquals(Collections.singleton("reach"), policy.disabledOn("mc.hypixel.net"));
+		assertEquals(new java.util.LinkedHashSet<String>(Arrays.asList("reach", "freelook")), policy.disabledOn("mc.hypixel.net"));
 		assertTrue(policy.disabledOn("example.org").isEmpty());
 	}
 
