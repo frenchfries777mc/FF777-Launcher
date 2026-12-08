@@ -174,7 +174,7 @@ public final class MenuScreen extends UiScreen {
 		}
 	}
 
-	private static boolean hasSettings(Module module) {
+	static boolean hasSettings(Module module) {
 		return !module.settings().isEmpty() || module instanceof InfoProvider;
 	}
 

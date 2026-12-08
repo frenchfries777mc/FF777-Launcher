@@ -75,6 +75,13 @@ public abstract class HudWidget extends Module {
 		customPosition = true;
 	}
 
+	/** Puts back a position saved earlier with {@link #hasCustomPosition()}, {@link #relX()} and {@link #relY()} (undo). */
+	public final void restorePosition(boolean custom, float relX, float relY) {
+		this.customPosition = custom;
+		this.relX = custom ? clamp01(relX) : 0f;
+		this.relY = custom ? clamp01(relY) : 0f;
+	}
+
 	/** Returns the widget to automatic placement. */
 	public final void resetPosition() {
 		customPosition = false;
