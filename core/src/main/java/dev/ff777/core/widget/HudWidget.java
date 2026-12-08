@@ -25,7 +25,13 @@ public abstract class HudWidget extends Module {
 		BELOW_CROSSHAIR
 	}
 
+	/** Smallest and largest size the player can give a widget, and the step of one mouse-wheel notch. */
+	public static final float MIN_SCALE = 0.5f;
+	public static final float MAX_SCALE = 2.0f;
+	public static final float SCALE_STEP = 0.1f;
+
 	private final Anchor anchor;
+	private float scale = 1f;
 	private boolean customPosition;
 	private float relX;
 	private float relY;
@@ -48,7 +54,41 @@ public abstract class HudWidget extends Module {
 
 	public abstract int height(Canvas canvas, HudContext ctx);
 
+	/** Draws the widget at its natural size with its top-left corner at (x, y). Use {@link #renderAt} to draw it. */
 	public abstract void render(Canvas canvas, HudContext ctx, int x, int y);
+
+	/** Draws the widget at (x, y) at the player's chosen size. */
+	public final void renderAt(Canvas canvas, HudContext ctx, int x, int y) {
+		if (scale == 1f) {
+			render(canvas, ctx, x, y);
+			return;
+		}
+		canvas.pushTransform(x, y, scale);
+		try {
+			render(canvas, ctx, 0, 0);
+		} finally {
+			canvas.popTransform();
+		}
+	}
+
+	/** Size multiplier chosen by the player, {@link #MIN_SCALE} to {@link #MAX_SCALE}. */
+	public final float scale() {
+		return scale;
+	}
+
+	/** Sets the size, rounded to whole {@link #SCALE_STEP}s and kept in range. */
+	public final void setScale(float value) {
+		if (Float.isNaN(value)) {
+			value = 1f;
+		}
+		float rounded = Math.round(value / SCALE_STEP) * SCALE_STEP;
+		scale = Math.round(Math.max(MIN_SCALE, Math.min(MAX_SCALE, rounded)) * 100f) / 100f;
+	}
+
+	/** A natural width or height at the chosen size, rounded up so nothing is cut off. */
+	public final int scaled(int size) {
+		return scale == 1f ? size : (int) Math.ceil(size * scale - 1e-4);
+	}
 
 	public final int x(int screenWidth, int width) {
 		return Math.round(relX * Math.max(0, screenWidth - width));
@@ -93,6 +133,7 @@ public abstract class HudWidget extends Module {
 	public void reset() {
 		super.reset();
 		resetPosition();
+		scale = 1f;
 	}
 
 	@Override
@@ -101,6 +142,9 @@ public abstract class HudWidget extends Module {
 		if (customPosition) {
 			json.addProperty("x", relX);
 			json.addProperty("y", relY);
+		}
+		if (scale != 1f) {
+			json.addProperty("scale", scale);
 		}
 	}
 
@@ -111,6 +155,15 @@ public abstract class HudWidget extends Module {
 			relX = clamp01(json.get("x").getAsFloat());
 			relY = clamp01(json.get("y").getAsFloat());
 			customPosition = true;
+		}
+		if (json.has("scale") && json.get("scale").isJsonPrimitive()) {
+			try {
+				setScale(json.get("scale").getAsFloat());
+			} catch (RuntimeException e) {
+				scale = 1f;
+			}
+		} else {
+			scale = 1f;
 		}
 	}
 

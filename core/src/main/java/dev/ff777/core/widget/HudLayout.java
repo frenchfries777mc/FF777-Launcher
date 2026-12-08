@@ -6,7 +6,10 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Computes where every enabled widget is drawn this frame: user positions first, automatic stacks for the rest. */
+/**
+ * Computes where every enabled widget is drawn this frame: user positions first, automatic stacks for the rest.
+ * Sizes are the widgets' sizes at the player's chosen scale.
+ */
 public final class HudLayout {
 	public static final int MARGIN = 2;
 	public static final int GAP = 2;
@@ -29,8 +32,8 @@ public final class HudLayout {
 			if (!widget.isActive()) {
 				continue;
 			}
-			int w = widget.width(canvas, ctx);
-			int h = widget.height(canvas, ctx);
+			int w = widget.scaled(widget.width(canvas, ctx));
+			int h = widget.scaled(widget.height(canvas, ctx));
 			if (w <= 0 || h <= 0) {
 				continue;
 			}

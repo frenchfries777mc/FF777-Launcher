@@ -43,8 +43,9 @@ Requires JDK 25.
 Press **Right Shift** in game, or the **FF777** button in the top-left corner of the pause menu (Esc), to open the FF777 menu. Every module has an on/off switch; modules with options show a
 settings icon (or right-click the card). **Edit HUD** lets you drag widgets anywhere: the other widgets stay where they
 are, and the one you drag snaps to the screen edges, the center lines and the other widgets (gold guide lines; red
-outline when it overlaps). Hover a widget to see its name, right-click it for its settings or to hide it, use
-**Widgets** to show or hide any HUD widget and **Undo** to step back. Positions are kept relative to the screen, so
+outline when it overlaps). Scroll the mouse wheel over a widget to resize it (50–200%). Hover a widget to see its name
+and size, right-click it for its settings, **Normal size** or to hide it, use
+**Widgets** to show or hide any HUD widget and **Undo** to step back (**Reset** also puts every size back to 100%). Positions are kept relative to the screen, so
 they survive resolution and GUI scale changes. Settings are saved in `config/ff777client.json`.
 
 | Group | Modules |
@@ -165,9 +166,10 @@ FF777 Client는 두 부분으로 구성됩니다.
 
 게임에서 **오른쪽 Shift**를 누르거나, Esc를 눌러 나오는 게임 메뉴 왼쪽 위의 **FF777** 버튼을 누르면 FF777 메뉴가 열립니다. 모듈마다 켜고 끄는 스위치가 있고, 설정이 있는 모듈은 설정 아이콘을
 누르거나 카드를 우클릭하면 설정 화면이 열립니다. **HUD 편집**에서 위젯을 끌어서 옮길 수 있습니다. 끄는 동안 다른 위젯은 제자리에
-있고, 옮기는 위젯은 화면 가장자리·가운데·다른 위젯에 자석처럼 붙습니다(금색 안내선, 겹치면 빨간 테두리). 마우스를 올리면
-위젯 이름이 보이고, 우클릭하면 설정이나 숨기기를 할 수 있습니다. **위젯** 버튼으로 HUD 위젯을 켜고 끄고, **되돌리기**로
-방금 한 일을 취소합니다. 위치는 화면 비율로 저장되어 해상도나 GUI 크기를 바꿔도 유지됩니다. 설정은 `config/ff777client.json`에 저장됩니다.
+있고, 옮기는 위젯은 화면 가장자리·가운데·다른 위젯에 자석처럼 붙습니다(금색 안내선, 겹치면 빨간 테두리). 위젯 위에서
+마우스 휠을 굴리면 크기가 바뀝니다(50~200%). 마우스를 올리면 위젯 이름과 크기가 보이고, 우클릭하면 설정, **크기 100%로**,
+숨기기를 할 수 있습니다. **위젯** 버튼으로 HUD 위젯을 켜고 끄고, **되돌리기**로 방금 한 일을 취소합니다(**초기화**는 크기도
+100%로 되돌립니다). 위치는 화면 비율로 저장되어 해상도나 GUI 크기를 바꿔도 유지됩니다. 설정은 `config/ff777client.json`에 저장됩니다.
 
 | 분류 | 모듈 |
 |---|---|

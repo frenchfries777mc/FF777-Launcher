@@ -23,6 +23,14 @@ public interface Canvas {
 	default void effectIcon(Object effectHandle, int x, int y, int size) {
 	}
 
+	/**
+	 * Until {@link #popTransform()}, everything drawn is moved so that (0, 0) lands on ({@code x}, {@code y}) and is
+	 * scaled by {@code scale} (HUD widget sizes). Calls nest.
+	 */
+	void pushTransform(int x, int y, float scale);
+
+	void popTransform();
+
 	int width();
 
 	/** Restricts drawing to the given rectangle until {@link #disableClip()}. */

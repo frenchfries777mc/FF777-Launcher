@@ -89,4 +89,18 @@ public final class McCanvas implements Canvas {
 	public void disableClip() {
 		RenderSystem.disableScissor();
 	}
+
+	@Override
+	public void pushTransform(int x, int y, float scale) {
+		// 1.16.5 still draws through the fixed-function model-view matrix (items ignore the PoseStack), so the
+		// transform goes there: it applies to fills, text and items alike.
+		RenderSystem.pushMatrix();
+		RenderSystem.translatef((float) x, (float) y, 0f);
+		RenderSystem.scalef(scale, scale, 1f);
+	}
+
+	@Override
+	public void popTransform() {
+		RenderSystem.popMatrix();
+	}
 }

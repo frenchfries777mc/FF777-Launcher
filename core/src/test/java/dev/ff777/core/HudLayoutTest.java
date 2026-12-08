@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
 
 class HudLayoutTest {
 	/** 6 px per character, 9 px lines: close enough to Minecraft's font for layout tests. */
-	static final class FakeCanvas implements Canvas {
+	static class FakeCanvas implements Canvas {
 		final int w;
 		final int h;
 
@@ -71,6 +71,12 @@ class HudLayoutTest {
 		}
 
 		public void enableClip(int x1, int y1, int x2, int y2) {
+		}
+
+		public void pushTransform(int x, int y, float scale) {
+		}
+
+		public void popTransform() {
 		}
 
 		public void disableClip() {

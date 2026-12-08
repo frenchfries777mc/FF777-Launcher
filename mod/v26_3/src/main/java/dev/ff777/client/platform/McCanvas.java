@@ -72,4 +72,16 @@ public final class McCanvas implements Canvas {
 	public void disableClip() {
 		graphics.disableScissor();
 	}
+
+	@Override
+	public void pushTransform(int x, int y, float scale) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate((float) x, (float) y);
+		graphics.pose().scale(scale, scale);
+	}
+
+	@Override
+	public void popTransform() {
+		graphics.pose().popMatrix();
+	}
 }

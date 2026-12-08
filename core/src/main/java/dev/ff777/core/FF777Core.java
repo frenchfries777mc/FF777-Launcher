@@ -187,7 +187,7 @@ public final class FF777Core {
 				continue;
 			}
 			try {
-				widget.render(canvas, ctx, b[0], b[1]);
+				widget.renderAt(canvas, ctx, b[0], b[1]);
 			} catch (RuntimeException e) {
 				// A broken widget must never take the whole HUD (or the game) down.
 				widget.setEnabled(false);

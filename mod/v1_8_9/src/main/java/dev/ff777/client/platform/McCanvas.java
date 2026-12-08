@@ -90,4 +90,16 @@ public final class McCanvas implements Canvas {
 	public void disableClip() {
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
 	}
+
+	@Override
+	public void pushTransform(int x, int y, float scale) {
+		GlStateManager.pushMatrix();
+		GlStateManager.translate((float) x, (float) y, 0f);
+		GlStateManager.scale(scale, scale, 1f);
+	}
+
+	@Override
+	public void popTransform() {
+		GlStateManager.popMatrix();
+	}
 }
