@@ -4,6 +4,7 @@ import dev.ff777.core.game.EffectInfo;
 import dev.ff777.core.module.Category;
 import dev.ff777.core.module.setting.BoolSetting;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +70,7 @@ public final class EffectsWidget extends HudWidget {
 		if (list.isEmpty()) {
 			return;
 		}
-		canvas.rect(x, y, width(canvas, ctx), height(canvas, ctx), Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, width(canvas, ctx), height(canvas, ctx));
 		int rowY = y + PAD;
 		for (EffectInfo effect : list) {
 			boolean ending = !effect.infinite && effect.durationTicks <= BLINK_TICKS;
@@ -80,8 +81,8 @@ public final class EffectsWidget extends HudWidget {
 				canvas.rect(x + PAD + 2, rowY + 2, ICON - 4, ICON - 4, effect.beneficial ? Theme.BLUE_300 : Theme.DANGER);
 			}
 			int textY = rowY + (ICON - canvas.lineHeight()) / 2 + 1;
-			int color = effect.beneficial ? Theme.HUD_VALUE : Theme.withAlpha(0xFFFF8A8A, 0xFF);
-			canvas.text(line(effect), x + PAD + ICON + 4, textY, ending ? Theme.GOLD_300 : color, false);
+			int color = effect.beneficial ? HudStyle.value() : Theme.withAlpha(0xFFFF8A8A, 0xFF);
+			canvas.text(line(effect), x + PAD + ICON + 4, textY, ending ? Theme.GOLD_300 : color, HudStyle.shadow());
 			rowY += ICON + ROW_GAP;
 		}
 	}

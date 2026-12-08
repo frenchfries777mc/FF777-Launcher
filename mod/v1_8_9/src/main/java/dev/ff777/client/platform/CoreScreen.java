@@ -1,5 +1,6 @@
 package dev.ff777.client.platform;
 
+import dev.ff777.core.ui.Keys;
 import dev.ff777.core.ui.UiScreen;
 import net.minecraft.client.gui.screen.Screen;
 import org.lwjgl.input.Mouse;
@@ -61,6 +62,15 @@ public final class CoreScreen extends Screen {
 		if (wheel != 0) {
 			ui.mouseScrolled(lastMouseX, lastMouseY, Math.signum(wheel));
 		}
+	}
+
+	@Override
+	protected void keyPressed(char character, int code) {
+		int key = Keys.fromLwjgl2(code);
+		if (key != 0 && ui.keyPressed(key, hasShiftDown(), hasControlDown())) {
+			return;
+		}
+		super.keyPressed(character, code);
 	}
 
 	@Override

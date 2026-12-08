@@ -1,5 +1,6 @@
 package dev.ff777.client.platform;
 
+import dev.ff777.core.ui.Keys;
 import dev.ff777.core.ui.UiScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,6 +51,16 @@ public final class CoreScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		return ui.mouseScrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		int key = Keys.fromGlfw(keyCode);
+		// GLFW modifier bits: shift = 1, control = 2, super (Command on macOS) = 8.
+		if (key != 0 && ui.keyPressed(key, (modifiers & 1) != 0, (modifiers & 10) != 0)) {
+			return true;
+		}
+		return super.keyPressed(keyCode, scanCode, modifiers);
 	}
 
 	@Override

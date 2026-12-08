@@ -25,6 +25,18 @@ public abstract class HudWidget extends Module {
 		BELOW_CROSSHAIR
 	}
 
+	/**
+	 * Which edge stays put when the widget's content gets wider or narrower (FPS 99 to 100, longer coordinates).
+	 * {@link #AUTO} picks it from where the widget sits: left third, middle or right third of the screen.
+	 */
+	public enum Align {
+		AUTO, LEFT, CENTER, RIGHT;
+
+		public Align next() {
+			return values()[(ordinal() + 1) % values().length];
+		}
+	}
+
 	/** Smallest and largest size the player can give a widget, and the step of one mouse-wheel notch. */
 	public static final float MIN_SCALE = 0.5f;
 	public static final float MAX_SCALE = 2.0f;
@@ -35,6 +47,10 @@ public abstract class HudWidget extends Module {
 	private boolean customPosition;
 	private float relX;
 	private float relY;
+	/** Size when the widget was placed; the aligned edge of that box stays where it was. 0 = not known. */
+	private int refWidth;
+	private int refHeight;
+	private Align align = Align.AUTO;
 
 	protected HudWidget(String id, Category category, boolean enabledByDefault, Anchor anchor) {
 		super(id, category, enabledByDefault);
@@ -91,11 +107,49 @@ public abstract class HudWidget extends Module {
 	}
 
 	public final int x(int screenWidth, int width) {
-		return Math.round(relX * Math.max(0, screenWidth - width));
+		int ref = refWidth > 0 ? refWidth : width;
+		int base = Math.round(relX * Math.max(0, screenWidth - ref));
+		Align a = effectiveAlign();
+		int x = a == Align.RIGHT ? base + ref - width : a == Align.CENTER ? base + (ref - width) / 2 : base;
+		return clamp(x, 0, Math.max(0, screenWidth - width));
 	}
 
 	public final int y(int screenHeight, int height) {
-		return Math.round(relY * Math.max(0, screenHeight - height));
+		int ref = refHeight > 0 ? refHeight : height;
+		int base = Math.round(relY * Math.max(0, screenHeight - ref));
+		int y = relY > 0.66f ? base + ref - height : relY >= 0.34f ? base + (ref - height) / 2 : base;
+		return clamp(y, 0, Math.max(0, screenHeight - height));
+	}
+
+	public final Align align() {
+		return align;
+	}
+
+	public final void setAlign(Align align) {
+		this.align = align == null ? Align.AUTO : align;
+	}
+
+	/** The alignment in use: {@link Align#AUTO} resolved from the widget's horizontal position. */
+	public final Align effectiveAlign() {
+		if (align != Align.AUTO) {
+			return align;
+		}
+		if (!customPosition) {
+			return anchor == Anchor.TOP_LEFT ? Align.LEFT : anchor == Anchor.BELOW_CROSSHAIR ? Align.CENTER : Align.RIGHT;
+		}
+		return relX < 0.34f ? Align.LEFT : relX > 0.66f ? Align.RIGHT : Align.CENTER;
+	}
+
+	public final int refWidth() {
+		return refWidth;
+	}
+
+	public final int refHeight() {
+		return refHeight;
+	}
+
+	private static int clamp(int v, int min, int max) {
+		return Math.max(min, Math.min(max, v));
 	}
 
 	public final float relX() {
@@ -112,14 +166,22 @@ public abstract class HudWidget extends Module {
 		int freeY = Math.max(0, screenHeight - height);
 		relX = freeX == 0 ? 0f : clamp01(px / (float) freeX);
 		relY = freeY == 0 ? 0f : clamp01(py / (float) freeY);
+		refWidth = Math.max(0, width);
+		refHeight = Math.max(0, height);
 		customPosition = true;
 	}
 
 	/** Puts back a position saved earlier with {@link #hasCustomPosition()}, {@link #relX()} and {@link #relY()} (undo). */
 	public final void restorePosition(boolean custom, float relX, float relY) {
+		restorePosition(custom, relX, relY, refWidth, refHeight);
+	}
+
+	public final void restorePosition(boolean custom, float relX, float relY, int refWidth, int refHeight) {
 		this.customPosition = custom;
 		this.relX = custom ? clamp01(relX) : 0f;
 		this.relY = custom ? clamp01(relY) : 0f;
+		this.refWidth = custom ? Math.max(0, refWidth) : 0;
+		this.refHeight = custom ? Math.max(0, refHeight) : 0;
 	}
 
 	/** Returns the widget to automatic placement. */
@@ -127,6 +189,8 @@ public abstract class HudWidget extends Module {
 		customPosition = false;
 		relX = 0f;
 		relY = 0f;
+		refWidth = 0;
+		refHeight = 0;
 	}
 
 	@Override
@@ -134,27 +198,71 @@ public abstract class HudWidget extends Module {
 		super.reset();
 		resetPosition();
 		scale = 1f;
+		align = Align.AUTO;
 	}
 
 	@Override
 	public void save(JsonObject json) {
 		super.save(json);
+		writePlacement(json);
+	}
+
+	@Override
+	public void load(JsonObject json) {
+		super.load(json);
+		readPlacement(json);
+	}
+
+	/** On/off, position, size and alignment only (no settings): what a HUD layout profile and undo keep. */
+	public final JsonObject saveLayout() {
+		JsonObject json = new JsonObject();
+		json.addProperty("enabled", isEnabled());
+		writePlacement(json);
+		return json;
+	}
+
+	/** Applies what {@link #saveLayout()} stored; anything missing goes back to automatic placement. */
+	public final void loadLayout(JsonObject json) {
+		if (json.has("enabled") && json.get("enabled").isJsonPrimitive()) {
+			setEnabled(json.get("enabled").getAsBoolean());
+		}
+		readPlacement(json);
+	}
+
+	private void writePlacement(JsonObject json) {
 		if (customPosition) {
 			json.addProperty("x", relX);
 			json.addProperty("y", relY);
+			if (refWidth > 0 && refHeight > 0) {
+				json.addProperty("w", refWidth);
+				json.addProperty("h", refHeight);
+			}
+		}
+		if (align != Align.AUTO) {
+			json.addProperty("align", align.name().toLowerCase(java.util.Locale.ROOT));
 		}
 		if (scale != 1f) {
 			json.addProperty("scale", scale);
 		}
 	}
 
-	@Override
-	public void load(JsonObject json) {
-		super.load(json);
+	private void readPlacement(JsonObject json) {
 		if (json.has("x") && json.get("x").isJsonPrimitive() && json.has("y") && json.get("y").isJsonPrimitive()) {
 			relX = clamp01(json.get("x").getAsFloat());
 			relY = clamp01(json.get("y").getAsFloat());
 			customPosition = true;
+			refWidth = readInt(json, "w");
+			refHeight = readInt(json, "h");
+		} else {
+			resetPosition();
+		}
+		align = Align.AUTO;
+		if (json.has("align") && json.get("align").isJsonPrimitive()) {
+			for (Align a : Align.values()) {
+				if (a.name().equalsIgnoreCase(json.get("align").getAsString())) {
+					align = a;
+				}
+			}
 		}
 		if (json.has("scale") && json.get("scale").isJsonPrimitive()) {
 			try {
@@ -164,6 +272,14 @@ public abstract class HudWidget extends Module {
 			}
 		} else {
 			scale = 1f;
+		}
+	}
+
+	private static int readInt(JsonObject json, String key) {
+		try {
+			return json.has(key) && json.get(key).isJsonPrimitive() ? Math.max(0, Math.min(10000, json.get(key).getAsInt())) : 0;
+		} catch (RuntimeException e) {
+			return 0;
 		}
 	}
 

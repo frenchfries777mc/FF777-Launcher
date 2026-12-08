@@ -6,6 +6,7 @@ import dev.ff777.core.input.ClickTracker;
 import dev.ff777.core.module.BlockOutlineModule;
 import dev.ff777.core.module.CrosshairModule;
 import dev.ff777.core.module.HitboxesModule;
+import dev.ff777.core.module.HudStyleModule;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
 import dev.ff777.core.module.ZoomModule;
@@ -25,6 +26,7 @@ import dev.ff777.core.widget.CpsWidget;
 import dev.ff777.core.widget.FpsWidget;
 import dev.ff777.core.widget.HudContext;
 import dev.ff777.core.widget.HudLayout;
+import dev.ff777.core.widget.HudProfiles;
 import dev.ff777.core.widget.HudWidget;
 import dev.ff777.core.widget.KeystrokesWidget;
 import dev.ff777.core.widget.PingWidget;
@@ -65,6 +67,8 @@ public final class FF777Core {
 	private final WarningsWidget warnings;
 	private final BlockOutlineModule outline;
 	private final ServerPolicyModule policy;
+	private final HudStyleModule style;
+	private final HudProfiles profiles = new HudProfiles();
 	private boolean editorOpen;
 	private String policyHost;
 	private Set<String> suspendedIds = Collections.emptySet();
@@ -75,6 +79,7 @@ public final class FF777Core {
 		this.host = host;
 		this.config = new ConfigStore(configFile);
 
+		style = modules.register(new HudStyleModule());
 		modules.register(new FpsWidget());
 		modules.register(new PingWidget());
 		modules.register(new CpsWidget());
@@ -95,7 +100,8 @@ public final class FF777Core {
 		outline = modules.register(new BlockOutlineModule());
 		policy = modules.register(new ServerPolicyModule());
 
-		String warning = config.load(modules);
+		String warning = config.load(modules, profiles);
+		style.apply();
 		if (warning != null) {
 			LOG.warning(warning);
 		}
@@ -144,6 +150,16 @@ public final class FF777Core {
 
 	public GameSession session() {
 		return session;
+	}
+
+	public HudProfiles profiles() {
+		return profiles;
+	}
+
+	/** Shows another HUD layout profile, keeping the current one stored under its own name. */
+	public void switchProfile(String slot) {
+		profiles.switchTo(slot, modules.widgets());
+		saveConfig();
 	}
 
 	public ServerPolicyModule policy() {
@@ -326,7 +342,7 @@ public final class FF777Core {
 
 	public void saveConfig() {
 		try {
-			config.save(modules);
+			config.save(modules, profiles);
 		} catch (Exception e) {
 			LOG.log(Level.WARNING, "Could not save " + config.file(), e);
 		}

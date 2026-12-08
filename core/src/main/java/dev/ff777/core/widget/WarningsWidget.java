@@ -7,6 +7,7 @@ import dev.ff777.core.module.Category;
 import dev.ff777.core.module.setting.BoolSetting;
 import dev.ff777.core.module.setting.IntSetting;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -139,10 +140,10 @@ public final class WarningsWidget extends HudWidget {
 			return;
 		}
 		int w = width(canvas, ctx);
-		canvas.rect(x, y, w, height(canvas, ctx), Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, w, height(canvas, ctx));
 		int rowY = y + PAD;
 		for (Warning warning : list) {
-			canvas.centeredText(warning.text, x + w / 2, rowY, warning.color, false);
+			canvas.centeredText(warning.text, x + w / 2, rowY, warning.color, HudStyle.shadow());
 			rowY += canvas.lineHeight() + 2;
 		}
 	}

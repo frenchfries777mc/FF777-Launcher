@@ -2,6 +2,7 @@ package dev.ff777.core.widget;
 
 import dev.ff777.core.module.Category;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,12 +56,12 @@ public abstract class RowsWidget extends HudWidget {
 	@Override
 	public void render(Canvas canvas, HudContext ctx, int x, int y) {
 		int w = width(canvas, ctx);
-		canvas.rect(x, y, w, height(canvas, ctx), Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, w, height(canvas, ctx));
 		int rowY = y + PAD;
 		for (String[] row : collect(ctx)) {
-			canvas.text(row[0], x + PAD, rowY, Theme.HUD_LABEL, false);
-			int color = row.length > 2 ? Integer.parseInt(row[2]) : Theme.HUD_VALUE;
-			canvas.text(row[1], x + w - PAD - canvas.textWidth(row[1]), rowY, color, false);
+			canvas.text(row[0], x + PAD, rowY, HudStyle.label(), HudStyle.shadow());
+			int color = row.length > 2 ? Integer.parseInt(row[2]) : HudStyle.value();
+			canvas.text(row[1], x + w - PAD - canvas.textWidth(row[1]), rowY, color, HudStyle.shadow());
 			rowY += canvas.lineHeight() + ROW_GAP;
 		}
 	}

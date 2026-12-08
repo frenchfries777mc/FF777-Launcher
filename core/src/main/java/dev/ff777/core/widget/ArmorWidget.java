@@ -4,6 +4,7 @@ import dev.ff777.core.game.EquipSlot;
 import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.module.Category;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +47,7 @@ public final class ArmorWidget extends HudWidget {
 	static int color(ItemInfo info) {
 		float f = info.durabilityFraction();
 		if (f > 0.5f) {
-			return Theme.HUD_VALUE;
+			return HudStyle.value();
 		}
 		return f > 0.2f ? Theme.GOLD_300 : Theme.DANGER;
 	}
@@ -81,9 +82,9 @@ public final class ArmorWidget extends HudWidget {
 		if (w == 0 || h == 0) {
 			return;
 		}
-		canvas.rect(x, y, w, h, Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, w, h);
 		if (items.isEmpty()) {
-			canvas.text(ctx.lang.t("hud.armor.empty"), x + PAD, y + PAD, Theme.HUD_LABEL, false);
+			canvas.text(ctx.lang.t("hud.armor.empty"), x + PAD, y + PAD, HudStyle.label(), HudStyle.shadow());
 			return;
 		}
 		int rowY = y + PAD;
@@ -91,7 +92,7 @@ public final class ArmorWidget extends HudWidget {
 			canvas.item(info.handle, x + PAD, rowY);
 			String label = label(info);
 			if (!label.isEmpty()) {
-				canvas.text(label, x + PAD + ICON + 3, rowY + (ICON - canvas.lineHeight()) / 2 + 1, color(info), false);
+				canvas.text(label, x + PAD + ICON + 3, rowY + (ICON - canvas.lineHeight()) / 2 + 1, color(info), HudStyle.shadow());
 			}
 			rowY += ICON + ROW_GAP;
 		}

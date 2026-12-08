@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
+import dev.ff777.core.widget.HudProfiles;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -39,6 +40,11 @@ public final class ConfigStore {
 
 	/** Returns a warning message when the file was unreadable, otherwise null. */
 	public String load(ModuleManager modules) {
+		return load(modules, null);
+	}
+
+	/** Like {@link #load(ModuleManager)}, also reading the HUD layout profiles when {@code profiles} is given. */
+	public String load(ModuleManager modules, HudProfiles profiles) {
 		if (!file.isFile()) {
 			return null;
 		}
@@ -59,6 +65,13 @@ public final class ConfigStore {
 			file.renameTo(backup);
 			return "Config was unreadable and has been reset (backup: " + backup.getName() + "): " + e;
 		}
+		if (profiles != null) {
+			try {
+				profiles.load(root.get("hudProfiles"));
+			} catch (RuntimeException ignored) {
+				// Profiles are optional; the live layout still comes from the modules below.
+			}
+		}
 		JsonElement section = root.get("modules");
 		if (section == null || !section.isJsonObject()) {
 			return null;
@@ -77,6 +90,10 @@ public final class ConfigStore {
 	}
 
 	public void save(ModuleManager modules) throws IOException {
+		save(modules, null);
+	}
+
+	public void save(ModuleManager modules, HudProfiles profiles) throws IOException {
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", FORMAT_VERSION);
 		JsonObject section = new JsonObject();
@@ -86,6 +103,9 @@ public final class ConfigStore {
 			section.add(module.id(), json);
 		}
 		root.add("modules", section);
+		if (profiles != null) {
+			root.add("hudProfiles", profiles.save(modules.widgets()));
+		}
 
 		File parent = file.getAbsoluteFile().getParentFile();
 		if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {

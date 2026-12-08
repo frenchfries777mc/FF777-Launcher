@@ -7,6 +7,7 @@ import dev.ff777.core.module.Category;
 import dev.ff777.core.module.setting.BoolSetting;
 import dev.ff777.core.module.setting.IntSetting;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 
 /**
@@ -75,7 +76,7 @@ public final class BlockCounterWidget extends HudWidget {
 			return;
 		}
 		int count = (Integer) s[1];
-		canvas.rect(x, y, width(canvas, ctx), height(canvas, ctx), Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, width(canvas, ctx), height(canvas, ctx));
 		int tx = x + PAD;
 		int ty = y + PAD;
 		if (s[0] != null) {
@@ -83,11 +84,11 @@ public final class BlockCounterWidget extends HudWidget {
 			tx += ICON + 3;
 			ty += (ICON - canvas.lineHeight()) / 2 + 1;
 		}
-		int color = Theme.HUD_VALUE;
+		int color = HudStyle.value();
 		if (count <= warnAt.value()) {
 			boolean blinkOn = (ctx.nowNanos / 250_000_000L) % 2 == 0;
 			color = blinkOn ? Theme.DANGER : Theme.withAlpha(Theme.DANGER, 0x88);
 		}
-		canvas.text(text(count), tx, ty, color, false);
+		canvas.text(text(count), tx, ty, color, HudStyle.shadow());
 	}
 }

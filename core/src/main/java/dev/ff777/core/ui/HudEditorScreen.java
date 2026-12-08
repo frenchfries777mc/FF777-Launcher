@@ -3,8 +3,10 @@ package dev.ff777.core.ui;
 import dev.ff777.core.FF777Core;
 import dev.ff777.core.render.Canvas;
 import dev.ff777.core.render.Theme;
+import com.google.gson.JsonObject;
 import dev.ff777.core.widget.HudContext;
 import dev.ff777.core.widget.HudLayout;
+import dev.ff777.core.widget.HudProfiles;
 import dev.ff777.core.widget.HudWidget;
 import dev.ff777.core.widget.SnapGuides;
 import java.util.ArrayDeque;
@@ -23,7 +25,10 @@ import java.util.Map;
  * <li>The mouse wheel over a widget makes it bigger or smaller (50% to 200%).</li>
  * <li>Right-click a widget for its settings, to hide it or to give it its normal size; the widget list turns any
  * HUD widget on or off.</li>
- * <li>Undo steps back through moves, size changes, hides and resets made in the editor.</li>
+ * <li>Click a widget to select it; the arrow keys then move it by one pixel (ten with Shift) and Delete hides it.</li>
+ * <li>Right-click also sets which edge stays put when the widget's text gets longer (alignment).</li>
+ * <li>Layout profiles keep several arrangements (PvP, building, ...) to switch between.</li>
+ * <li>Undo (or Ctrl+Z) steps back through moves, size changes, hides and resets made in the editor.</li>
  * </ul>
  */
 public final class HudEditorScreen extends UiScreen {
@@ -34,7 +39,8 @@ public final class HudEditorScreen extends UiScreen {
 	private static final int PANEL_W = 150;
 	private static final int PANEL_HEADER = 20;
 	private static final int ROW_H = 16;
-	private static final int MENU_W = 96;
+	private static final int MENU_W = 110;
+	private static final int PROFILE_W = 84;
 	private static final int MENU_ROW = 16;
 	/** Wheel notches on the same widget within this time are one undo step. */
 	private static final long SCALE_UNDO_NANOS = 1500000000L;
@@ -61,6 +67,7 @@ public final class HudEditorScreen extends UiScreen {
 	private int panelH;
 	private int panelScroll;
 
+	private boolean menuOpen;
 	private HudWidget menuWidget;
 	private int menuX;
 	private int menuY;
@@ -69,6 +76,10 @@ public final class HudEditorScreen extends UiScreen {
 
 	private HudWidget lastScaled;
 	private long lastScaledNanos;
+	private HudWidget selected;
+	private HudWidget lastNudged;
+	private long lastNudgedNanos;
+	private UiButton profileButton;
 
 	/** A widget just turned on while others are pinned: placed in the middle of the screen once its size is known. */
 	private HudWidget placeInMiddle;
@@ -81,7 +92,7 @@ public final class HudEditorScreen extends UiScreen {
 	protected void layout() {
 		core.setEditorOpen(true);
 		buttons.clear();
-		toolbarW = Math.min(width - 16, 380);
+		toolbarW = Math.min(width - 16, 470);
 		toolbarX = (width - toolbarW) / 2;
 		toolbarY = height - TOOLBAR_H - 8;
 		int y = toolbarY + 4;
@@ -119,6 +130,14 @@ public final class HudEditorScreen extends UiScreen {
 				panelOpen = !panelOpen;
 			}
 		}).bounds(x, y, BUTTON_W, 16));
+		x -= PROFILE_W + 4;
+		profileButton = new UiButton(profileLabel(), UiButton.Style.GHOST, new Runnable() {
+			@Override
+			public void run() {
+				openProfileMenu();
+			}
+		}).bounds(x, y, PROFILE_W, 16);
+		buttons.add(profileButton);
 
 		panelX = width - PANEL_W - 8;
 		panelY = 8;
@@ -158,7 +177,7 @@ public final class HudEditorScreen extends UiScreen {
 			}
 		}
 
-		boolean overUi = menuWidget != null || inPanel(mx, my) || (dragging == null && inToolbar(mx, my));
+		boolean overUi = menuOpen || inPanel(mx, my) || (dragging == null && inToolbar(mx, my));
 		HudWidget hovered = dragging == null && !overUi ? widgetAt(mx, my) : null;
 		for (HudWidget widget : core.modules().widgets()) {
 			int[] b = bounds.get(widget);
@@ -171,13 +190,15 @@ public final class HudEditorScreen extends UiScreen {
 				border = overlapsAny(widget) ? Theme.DANGER : Theme.GOLD_500;
 			} else if (widget == hovered || widget == menuWidget) {
 				border = Theme.BLUE_300;
+			} else if (widget == selected) {
+				border = Theme.GOLD_300;
 			} else {
 				border = Theme.withAlpha(Theme.WHITE, 0x70);
 			}
 			canvas.outline(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, border);
 		}
 
-		HudWidget named = dragging != null ? dragging : (hovered != null ? hovered : menuWidget);
+		HudWidget named = dragging != null ? dragging : hovered != null ? hovered : menuWidget != null ? menuWidget : selected;
 		if (named != null && bounds.containsKey(named)) {
 			nameTag(canvas, named, bounds.get(named));
 		}
@@ -188,9 +209,39 @@ public final class HudEditorScreen extends UiScreen {
 				renderPanel(canvas, mx, my);
 			}
 		}
-		if (menuWidget != null) {
+		if (menuOpen) {
 			renderMenu(canvas, mx, my);
 		}
+	}
+
+	private String profileLabel() {
+		return core.lang().t("editor.profile", core.lang().t("editor.profile." + core.profiles().active()));
+	}
+
+	private void openProfileMenu() {
+		menuLabels.clear();
+		menuActions.clear();
+		for (final String slot : HudProfiles.SLOTS) {
+			String name = core.lang().t("editor.profile." + slot);
+			menuLabels.add((slot.equals(core.profiles().active()) ? "\u00BB " : "   ") + name);
+			menuActions.add(new Runnable() {
+				@Override
+				public void run() {
+					if (!slot.equals(core.profiles().active())) {
+						// Undo works inside one profile; switching is its own step back (switch again).
+						history.clear();
+						selected = null;
+						core.switchProfile(slot);
+						profileButton.label = profileLabel();
+					}
+				}
+			});
+		}
+		int h = menuLabels.size() * MENU_ROW + 4;
+		menuWidget = null;
+		menuOpen = true;
+		menuX = Math.max(0, Math.min(width - MENU_W, profileButton.x));
+		menuY = Math.max(0, profileButton.y - h - 2);
 	}
 
 	private void nameTag(Canvas canvas, HudWidget widget, int[] b) {
@@ -210,7 +261,7 @@ public final class HudEditorScreen extends UiScreen {
 		canvas.rect(toolbarX, toolbarY, toolbarW, TOOLBAR_H, Theme.WHITE);
 		canvas.outline(toolbarX, toolbarY, toolbarW, TOOLBAR_H, Theme.LINE);
 		canvas.rect(toolbarX, toolbarY, 2, TOOLBAR_H, Theme.GOLD_500);
-		int hintMax = toolbarW - 8 - (BUTTON_W + 4) * buttons.size() - 4;
+		int hintMax = profileButton.x - toolbarX - 12;
 		if (hintMax > 24) {
 			canvas.text(canvas.fit(core.lang().t("editor.hint"), hintMax), toolbarX + 8,
 				toolbarY + (TOOLBAR_H - canvas.lineHeight()) / 2 + 1, Theme.INK_MUTED, false);
@@ -311,12 +362,14 @@ public final class HudEditorScreen extends UiScreen {
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
 		lastScaled = null;
-		if (menuWidget != null) {
+		lastNudged = null;
+		if (menuOpen) {
 			// Any click closes the menu; a left click on an entry also runs it.
 			int index = (int) Math.floor((my - menuY - 2) / MENU_ROW);
 			boolean inside = mx >= menuX && mx < menuX + MENU_W && index >= 0 && index < menuActions.size();
 			Runnable action = inside && button == 0 ? menuActions.get(index) : null;
 			menuWidget = null;
+			menuOpen = false;
 			if (action != null) {
 				action.run();
 			}
@@ -342,8 +395,12 @@ public final class HudEditorScreen extends UiScreen {
 		}
 		HudWidget widget = widgetAt(mx, my);
 		if (widget == null) {
+			if (button == 0) {
+				selected = null;
+			}
 			return false;
 		}
+		selected = widget;
 		if (button == 1) {
 			openMenu(widget, mx, my);
 			return true;
@@ -382,6 +439,16 @@ public final class HudEditorScreen extends UiScreen {
 				}
 			});
 		}
+		menuLabels.add(core.lang().t("editor.menu.align", core.lang().t("editor.align." + widget.align().name().toLowerCase(java.util.Locale.ROOT))));
+		menuActions.add(new Runnable() {
+			@Override
+			public void run() {
+				remember();
+				pin(widget);
+				widget.setAlign(widget.align().next());
+				core.saveConfig();
+			}
+		});
 		menuLabels.add(core.lang().t("editor.menu.hide"));
 		menuActions.add(new Runnable() {
 			@Override
@@ -393,6 +460,7 @@ public final class HudEditorScreen extends UiScreen {
 		});
 		int h = menuLabels.size() * MENU_ROW + 4;
 		menuWidget = widget;
+		menuOpen = true;
 		menuX = Math.max(0, Math.min(width - MENU_W, (int) mx));
 		menuY = Math.max(0, Math.min(height - h, (int) my));
 	}
@@ -448,6 +516,13 @@ public final class HudEditorScreen extends UiScreen {
 	}
 
 	/** Fixes every visible widget where it is now, so moving one does not reshuffle the automatic stacks. */
+	private void pin(HudWidget widget) {
+		int[] b = bounds.get(widget);
+		if (b != null && !widget.hasCustomPosition()) {
+			pinAll();
+		}
+	}
+
 	private void pinAll() {
 		for (Map.Entry<HudWidget, int[]> e : bounds.entrySet()) {
 			HudWidget widget = e.getKey();
@@ -477,7 +552,7 @@ public final class HudEditorScreen extends UiScreen {
 			panelScroll = clampScroll(panelScroll - (int) Math.signum(amount) * ROW_H);
 			return true;
 		}
-		if (dragging != null || menuWidget != null || amount == 0) {
+		if (dragging != null || menuOpen || amount == 0) {
 			return false;
 		}
 		HudWidget widget = widgetAt(mx, my);
@@ -497,6 +572,45 @@ public final class HudEditorScreen extends UiScreen {
 			// The widget keeps its place (relative position), so one against an edge stays against that edge.
 			core.saveConfig();
 		}
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(int key, boolean shift, boolean ctrl) {
+		if (key == KEY_Z && ctrl) {
+			undo();
+			return true;
+		}
+		if (menuOpen || dragging != null || selected == null || !bounds.containsKey(selected)) {
+			return false;
+		}
+		if (key == KEY_DELETE) {
+			remember();
+			selected.setEnabled(false);
+			selected = null;
+			core.saveConfig();
+			return true;
+		}
+		int dx = key == KEY_LEFT ? -1 : key == KEY_RIGHT ? 1 : 0;
+		int dy = key == KEY_UP ? -1 : key == KEY_DOWN ? 1 : 0;
+		if (dx == 0 && dy == 0) {
+			return false;
+		}
+		int step = shift ? 10 : 1;
+		long now = System.nanoTime();
+		if (selected != lastNudged || now - lastNudgedNanos > SCALE_UNDO_NANOS) {
+			remember();
+		}
+		lastNudged = selected;
+		lastNudgedNanos = now;
+		pinAll();
+		int[] b = bounds.get(selected);
+		int nx = Math.max(0, Math.min(width - b[2], b[0] + dx * step));
+		int ny = Math.max(0, Math.min(height - b[3], b[1] + dy * step));
+		selected.moveTo(nx, ny, width, height, b[2], b[3]);
+		b[0] = selected.x(width, b[2]);
+		b[1] = selected.y(height, b[3]);
+		core.saveConfig();
 		return true;
 	}
 
@@ -521,26 +635,21 @@ public final class HudEditorScreen extends UiScreen {
 		core.saveConfig();
 	}
 
-	/** Positions, sizes and on/off state of every HUD widget, for undo. */
+	/** Positions, sizes, alignment and on/off state of every HUD widget, for undo. */
 	private static final class Snapshot {
 		private final List<HudWidget> widgets = new ArrayList<HudWidget>();
-		private final List<float[]> state = new ArrayList<float[]>();
+		private final List<JsonObject> state = new ArrayList<JsonObject>();
 
 		Snapshot(List<HudWidget> all) {
 			for (HudWidget widget : all) {
 				widgets.add(widget);
-				state.add(new float[] {widget.hasCustomPosition() ? 1f : 0f, widget.relX(), widget.relY(),
-					widget.isEnabled() ? 1f : 0f, widget.scale()});
+				state.add(widget.saveLayout());
 			}
 		}
 
 		void restore() {
 			for (int i = 0; i < widgets.size(); i++) {
-				float[] s = state.get(i);
-				HudWidget widget = widgets.get(i);
-				widget.restorePosition(s[0] > 0.5f, s[1], s[2]);
-				widget.setEnabled(s[3] > 0.5f);
-				widget.setScale(s[4]);
+				widgets.get(i).loadLayout(state.get(i));
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package dev.ff777.core.widget;
 
 import dev.ff777.core.module.Category;
 import dev.ff777.core.module.setting.BoolSetting;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 import java.util.List;
 
@@ -20,7 +21,7 @@ public final class ComboWidget extends RowsWidget {
 		if (combo == 0 && hideWhenZero.on() && !ctx.editing) {
 			return;
 		}
-		out.add(row(ctx.lang.t("hud.combo"), String.valueOf(combo), combo >= 3 ? Theme.GOLD_300 : Theme.HUD_VALUE));
+		out.add(row(ctx.lang.t("hud.combo"), String.valueOf(combo), combo >= 3 ? Theme.GOLD_300 : HudStyle.value()));
 		if (showBest.on()) {
 			out.add(row(ctx.lang.t("hud.combo.best"), String.valueOf(ctx.sample() ? 5 : ctx.session.combat.bestCombo())));
 		}

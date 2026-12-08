@@ -43,6 +43,19 @@ public abstract class UiScreen {
 		return false;
 	}
 
+	/** Keys a screen can react to; each version translates its own key codes into these. */
+	public static final int KEY_LEFT = 1;
+	public static final int KEY_RIGHT = 2;
+	public static final int KEY_UP = 3;
+	public static final int KEY_DOWN = 4;
+	public static final int KEY_Z = 5;
+	public static final int KEY_DELETE = 6;
+
+	/** A key was pressed (not Escape, which closes the screen). Returns true when handled. */
+	public boolean keyPressed(int key, boolean shift, boolean ctrl) {
+		return false;
+	}
+
 	public void onClose() {
 	}
 

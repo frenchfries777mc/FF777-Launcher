@@ -3,6 +3,7 @@ package dev.ff777.core.widget;
 import dev.ff777.core.module.Category;
 import dev.ff777.core.module.setting.BoolSetting;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.render.HudStyle;
 import dev.ff777.core.render.Theme;
 
 /** Attack strength as a bar (the same value as the vanilla attack indicator), movable and always readable. */
@@ -41,7 +42,7 @@ public final class CooldownWidget extends HudWidget {
 	@Override
 	public void render(Canvas canvas, HudContext ctx, int x, int y) {
 		float v = value(ctx);
-		canvas.rect(x, y, BAR_W + PAD * 2, BAR_H + PAD * 2, Theme.HUD_PANEL);
+		HudStyle.panel(canvas, x, y, BAR_W + PAD * 2, BAR_H + PAD * 2);
 		canvas.rect(x + PAD, y + PAD, BAR_W, BAR_H, Theme.withAlpha(Theme.WHITE, 0x33));
 		int fill = Math.round(BAR_W * v);
 		canvas.rect(x + PAD, y + PAD, fill, BAR_H, v >= 1f ? Theme.GOLD_500 : Theme.BLUE_300);
