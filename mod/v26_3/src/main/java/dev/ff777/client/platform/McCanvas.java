@@ -54,6 +54,16 @@ public final class McCanvas implements Canvas {
 	}
 
 	@Override
+	public boolean image(java.io.File file, int x, int y, int w, int h) {
+		int[] size = ImageCache.get(file);
+		if (size == null) {
+			return false;
+		}
+		graphics.blit(RenderPipelines.GUI_TEXTURED, ImageCache.id(), x, y, 0f, 0f, w, h, size[0], size[1], size[0], size[1]);
+		return true;
+	}
+
+	@Override
 	public int width() {
 		return graphics.guiWidth();
 	}

@@ -6,7 +6,10 @@ import dev.ff777.core.input.ClickTracker;
 import dev.ff777.core.module.BlockOutlineModule;
 import dev.ff777.core.module.CrosshairModule;
 import dev.ff777.core.module.HitboxesModule;
+import dev.ff777.core.module.ChatModule;
 import dev.ff777.core.module.HudStyleModule;
+import dev.ff777.core.module.ScreenshotModule;
+import dev.ff777.core.module.TabPingModule;
 import dev.ff777.core.module.LowHealthModule;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
@@ -15,6 +18,7 @@ import dev.ff777.core.policy.ServerPolicyModule;
 import dev.ff777.core.policy.ServerRule;
 import dev.ff777.core.session.GameSession;
 import dev.ff777.core.render.Canvas;
+import dev.ff777.core.ui.ChatCopyScreen;
 import dev.ff777.core.ui.MenuScreen;
 import dev.ff777.core.ui.ScreenHost;
 import dev.ff777.core.widget.ArmorWidget;
@@ -76,6 +80,9 @@ public final class FF777Core {
 	private final ServerPolicyModule policy;
 	private final HudStyleModule style;
 	private final LowHealthModule lowHealth;
+	private final ChatModule chat;
+	private final TabPingModule tabPing;
+	private final ScreenshotModule screenshots;
 	private final HudProfiles profiles = new HudProfiles();
 	private boolean editorOpen;
 	private String policyHost;
@@ -113,6 +120,13 @@ public final class FF777Core {
 		modules.register(new CompassWidget());
 		modules.register(new BlockCounterWidget());
 		outline = modules.register(new BlockOutlineModule());
+		chat = modules.register(new ChatModule());
+		tabPing = modules.register(new TabPingModule());
+		screenshots = modules.register(new ScreenshotModule());
+		File gameDir = configFile.getAbsoluteFile().getParentFile() == null ? null : configFile.getAbsoluteFile().getParentFile().getParentFile();
+		if (gameDir != null) {
+			screenshots.setFolder(new File(gameDir, "screenshots"));
+		}
 		policy = modules.register(new ServerPolicyModule());
 
 		String warning = config.load(modules, profiles);
@@ -167,6 +181,19 @@ public final class FF777Core {
 		return session;
 	}
 
+	public ChatModule chat() {
+		return chat;
+	}
+
+	public TabPingModule tabPing() {
+		return tabPing;
+	}
+
+	/** Opens the list of recent chat messages to copy from. */
+	public void openChatCopy() {
+		host.open(new ChatCopyScreen(this));
+	}
+
 	public HudProfiles profiles() {
 		return profiles;
 	}
@@ -211,6 +238,11 @@ public final class FF777Core {
 			LOG.log(Level.WARNING, "Disabled the low health warning after an error", e);
 		}
 		notices.render(canvas, ctx.nowNanos);
+		try {
+			screenshots.render(canvas, ctx.nowNanos, ctx.lang.t("screenshot.saved"), ctx.lang.t("screenshot.copied"));
+		} catch (RuntimeException e) {
+			LOG.log(Level.WARNING, "Screenshot preview failed", e);
+		}
 		Map<HudWidget, int[]> layout;
 		try {
 			layout = HudLayout.compute(modules.widgets(), canvas, ctx, canvas.width(), canvas.height());
@@ -253,6 +285,11 @@ public final class FF777Core {
 			LOG.log(Level.WARNING, "Session tracking failed", e);
 		}
 		applyServerPolicy(ctx);
+		try {
+			screenshots.poll(ctx.nowNanos);
+		} catch (RuntimeException e) {
+			LOG.log(Level.WARNING, "Screenshot check failed", e);
+		}
 		for (Module module : modules.all()) {
 			try {
 				module.tick(ctx);

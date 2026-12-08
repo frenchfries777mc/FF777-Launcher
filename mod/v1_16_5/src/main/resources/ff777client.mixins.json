@@ -4,13 +4,15 @@
 	"compatibilityLevel": "JAVA_8",
 	"client": [
 		"BlockItemMixin",
+		"ChatComponentMixin",
 		"ClientPacketListenerMixin",
 		"GameRendererMixin",
 		"GuiMixin",
 		"LevelRendererMixin",
 		"MinecraftAccessor",
 		"MouseHandlerMixin",
-		"MultiPlayerGameModeMixin"
+		"MultiPlayerGameModeMixin",
+		"PlayerTabOverlayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

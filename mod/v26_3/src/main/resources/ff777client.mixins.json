@@ -5,11 +5,13 @@
 	"client": [
 		"BlockItemMixin",
 		"CameraMixin",
+		"ChatComponentMixin",
 		"ClientPacketListenerMixin",
 		"HudMixin",
 		"LevelRendererMixin",
 		"MouseHandlerMixin",
-		"MultiPlayerGameModeMixin"
+		"MultiPlayerGameModeMixin",
+		"PlayerTabOverlayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

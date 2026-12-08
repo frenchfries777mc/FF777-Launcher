@@ -4,12 +4,15 @@
 	"compatibilityLevel": "JAVA_8",
 	"client": [
 		"BlockItemMixin",
+		"ChatHudMixin",
+		"ChatScreenMixin",
 		"ClientPlayerInteractionManagerMixin",
 		"GameMenuScreenMixin",
 		"GameOptionsMixin",
 		"GameRendererMixin",
 		"InGameHudMixin",
 		"MinecraftClientMixin",
+		"PlayerListHudMixin",
 		"ScreenMixin",
 		"TranslationStorageMixin",
 		"WorldRendererMixin"

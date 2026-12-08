@@ -64,6 +64,19 @@ public final class McCanvas implements Canvas {
 	}
 
 	@Override
+	public boolean image(java.io.File file, int x, int y, int w, int h) {
+		int[] size = ImageCache.get(file);
+		if (size == null) {
+			return false;
+		}
+		Minecraft.getInstance().getTextureManager().bind(ImageCache.id());
+		RenderSystem.enableBlend();
+		RenderSystem.color4f(1f, 1f, 1f, 1f);
+		GuiComponent.blit(pose, x, y, w, h, 0f, 0f, size[0], size[1], size[0], size[1]);
+		return true;
+	}
+
+	@Override
 	public int width() {
 		return Minecraft.getInstance().getWindow().getGuiScaledWidth();
 	}

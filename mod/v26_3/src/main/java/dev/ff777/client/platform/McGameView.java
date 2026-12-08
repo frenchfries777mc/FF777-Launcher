@@ -350,6 +350,11 @@ public final class McGameView implements GameView {
 	}
 
 	@Override
+	public void setClipboard(String text) {
+		mc().keyboardHandler.setClipboard(text);
+	}
+
+	@Override
 	public boolean hitboxesShown() {
 		return mc().debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES);
 	}

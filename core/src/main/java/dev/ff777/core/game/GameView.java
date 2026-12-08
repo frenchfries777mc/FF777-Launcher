@@ -164,6 +164,10 @@ public interface GameView {
 		return null;
 	}
 
+	/** Puts text on the system clipboard (the game's own clipboard support). */
+	default void setClipboard(String text) {
+	}
+
 	// ---- Display toggles ----
 
 	/** Whether vanilla entity hitboxes (F3+B) are shown. */

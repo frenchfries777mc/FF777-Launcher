@@ -24,6 +24,14 @@ public interface Canvas {
 	}
 
 	/**
+	 * Draws a PNG file scaled into the given box (screenshot preview). Returns false when this version cannot draw
+	 * images; the caller then draws a placeholder.
+	 */
+	default boolean image(java.io.File file, int x, int y, int w, int h) {
+		return false;
+	}
+
+	/**
 	 * Until {@link #popTransform()}, everything drawn is moved so that (0, 0) lands on ({@code x}, {@code y}) and is
 	 * scaled by {@code scale} (HUD widget sizes). Calls nest.
 	 */

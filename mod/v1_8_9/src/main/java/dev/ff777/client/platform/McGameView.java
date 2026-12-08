@@ -342,4 +342,9 @@ public final class McGameView implements GameView {
 		// 1.8 writes language codes as en_US; core uses the modern lower-case form.
 		return mc().options.language.toLowerCase(Locale.ROOT);
 	}
+
+	@Override
+	public void setClipboard(String text) {
+		net.minecraft.client.gui.screen.Screen.setClipboard(text);
+	}
 }

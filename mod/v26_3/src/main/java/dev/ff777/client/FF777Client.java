@@ -16,6 +16,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -65,6 +66,10 @@ public final class FF777Client implements ClientModInitializer {
 			if (screen instanceof PauseScreen && !Screens.getWidgets(screen).isEmpty()) {
 				Screens.getWidgets(screen).add(Button.builder(Component.literal("FF777"), b -> core.openMenu())
 					.bounds(8, 8, 64, 20).build());
+			}
+			if (screen instanceof ChatScreen && core.chat().isActive()) {
+				Screens.getWidgets(screen).add(Button.builder(Component.literal(core.lang().t("chat.copyButton")), b -> core.openChatCopy())
+					.bounds(width - 52, 4, 48, 16).build());
 			}
 		});
 
