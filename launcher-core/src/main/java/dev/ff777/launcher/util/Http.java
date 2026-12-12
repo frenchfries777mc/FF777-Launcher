@@ -120,6 +120,25 @@ public final class Http {
         });
     }
 
+    /**
+     * Like {@link #send} but with a binary body (multipart uploads). Bodies may contain tokens or files, so nothing is
+     * logged here either.
+     */
+    public Response sendBytes(String method, String url, Map<String, String> headers, String contentType, byte[] body)
+            throws IOException {
+        return withRetries(url, () -> {
+            HttpRequest.Builder builder = builder(url).header("Accept", "application/json");
+            headers.forEach(builder::header);
+            builder.header("Content-Type", contentType);
+            builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+            HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() >= 500 || response.statusCode() == 408) {
+                throw new IOException("HTTP " + response.statusCode() + " for " + url);
+            }
+            return new Response(response.statusCode(), response.body());
+        });
+    }
+
     /** Form-encodes the fields ({@code application/x-www-form-urlencoded}). */
     public static String form(Map<String, String> fields) {
         StringBuilder out = new StringBuilder();

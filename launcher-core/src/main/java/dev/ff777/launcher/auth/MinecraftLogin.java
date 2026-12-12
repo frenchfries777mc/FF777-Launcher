@@ -100,21 +100,33 @@ public final class MinecraftLogin {
         }
         if (response.status() == 429) throw new AuthException(AuthException.Reason.RATE_LIMITED, "Minecraft profile is rate limited");
         if (!response.ok()) throw new AuthException(AuthException.Reason.SERVICE_ERROR, "Minecraft profile failed: HTTP " + response.status());
-        JsonObject body = object(response);
+        return parseProfile(object(response));
+    }
+
+    /**
+     * Reads a profile answer ({@code /minecraft/profile}, and the skin upload and reset answers, which have the same
+     * shape). Only an active skin on Mojang's texture server is kept.
+     */
+    public static MinecraftProfile parseProfile(JsonObject body) throws AuthException {
         String id = Json.string(body, "id");
         String name = Json.string(body, "name");
         if (id == null || name == null) throw new AuthException(AuthException.Reason.NOT_OWNED, "The Minecraft profile is incomplete");
-        return new MinecraftProfile(parseUuid(id), name, activeSkin(body));
+        JsonObject skin = activeSkin(body);
+        String variant = skin == null ? null : Json.string(skin, "variant");
+        if (variant != null) {
+            variant = variant.toLowerCase(java.util.Locale.ROOT);
+            if (!variant.equals("classic") && !variant.equals("slim")) variant = null;
+        }
+        return new MinecraftProfile(parseUuid(id), name, skin == null ? null : Json.string(skin, "url"), variant);
     }
 
-    private static String activeSkin(JsonObject profile) {
+    private static JsonObject activeSkin(JsonObject profile) {
         JsonArray skins = Json.array(profile, "skins");
         if (skins == null) return null;
         for (JsonElement e : skins) {
             if (!e.isJsonObject()) continue;
             JsonObject skin = e.getAsJsonObject();
-            String url = Json.string(skin, "url");
-            if ("ACTIVE".equals(Json.string(skin, "state")) && isTextureUrl(url)) return url;
+            if ("ACTIVE".equals(Json.string(skin, "state")) && isTextureUrl(Json.string(skin, "url"))) return skin;
         }
         return null;
     }

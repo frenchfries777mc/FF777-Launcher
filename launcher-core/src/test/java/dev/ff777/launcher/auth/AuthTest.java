@@ -52,6 +52,10 @@ class AuthTest {
     int minecraftStatus = 200;
     int profileStatus = 200;
     String lastRefreshUsed;
+    String skinVariantSent;
+    byte[] skinUploaded;
+    int skinStatus = 200;
+    boolean skinReset;
 
     @BeforeEach
     void start() throws IOException {
@@ -68,7 +72,8 @@ class AuthTest {
 
     private void handle(HttpExchange ex) throws IOException {
         String path = ex.getRequestURI().getPath();
-        String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        // ISO-8859-1 keeps every byte (skin uploads are binary); the JSON in these tests is plain ASCII.
+        String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1);
         calls.add(path);
         JsonObject out = new JsonObject();
         int status = 200;
@@ -146,12 +151,46 @@ class AuthTest {
                     out.add("skins", Json.parse("[{\"state\":\"ACTIVE\",\"url\":\"https://textures.minecraft.net/texture/abc\"}]"));
                 }
             }
+            case "/mc/minecraft/profile/skins" -> {
+                assertEquals("POST", ex.getRequestMethod());
+                assertTrue(ex.getRequestHeaders().getFirst("Authorization").startsWith("Bearer ey"));
+                String type = ex.getRequestHeaders().getFirst("Content-Type");
+                assertTrue(type.startsWith("multipart/form-data; boundary="), type);
+                byte[] raw = body.getBytes(StandardCharsets.ISO_8859_1);
+                skinVariantSent = body.contains("name=\"variant\"\r\n\r\nslim") ? "slim"
+                        : body.contains("name=\"variant\"\r\n\r\nclassic") ? "classic" : "?";
+                skinUploaded = raw;
+                status = skinStatus;
+                if (status == 200) skinProfile(out, "https://textures.minecraft.net/texture/new", skinVariantSent.toUpperCase());
+            }
+            case "/mc/minecraft/profile/skins/active" -> {
+                assertEquals("DELETE", ex.getRequestMethod());
+                skinReset = true;
+                skinProfile(out, "https://textures.minecraft.net/texture/default", "CLASSIC");
+            }
             default -> status = 404;
         }
         byte[] bytes = out.toString().getBytes(StandardCharsets.UTF_8);
         ex.sendResponseHeaders(status, bytes.length);
         ex.getResponseBody().write(bytes);
         ex.close();
+    }
+
+    private static void skinProfile(JsonObject out, String url, String variant) throws IOException {
+        out.addProperty("id", PROFILE.toString().replace("-", ""));
+        out.addProperty("name", "Ff777Player");
+        out.add("skins", Json.parse("[{\"state\":\"ACTIVE\",\"url\":\"" + url + "\",\"variant\":\"" + variant + "\"}]"));
+    }
+
+    /** A PNG header with the given size: enough for the size check, which reads only the IHDR chunk. */
+    static byte[] png(int width, int height) {
+        byte[] b = new byte[64];
+        byte[] head = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+        System.arraycopy(head, 0, b, 0, head.length);
+        b[16] = (byte) (width >> 24); b[17] = (byte) (width >> 16); b[18] = (byte) (width >> 8); b[19] = (byte) width;
+        b[20] = (byte) (height >> 24); b[21] = (byte) (height >> 16); b[22] = (byte) (height >> 8); b[23] = (byte) height;
+        b[40] = (byte) 0xC3; // a byte that is not valid UTF-8 on its own, to check the upload stays binary
+        return b;
     }
 
     private static Map<String, String> form(String body) {
@@ -326,5 +365,60 @@ class AuthTest {
         LaunchCommand command = new LaunchCommand(List.of("java", "--accessToken", "eyJsecret.token.value"), dir, "eyJsecret.token.value");
         assertEquals("(Session ID is token:<hidden>:abc)", command.mask("(Session ID is token:eyJsecret.token.value:abc)"));
         assertFalse(command.toString().contains("eyJsecret"));
+    }
+
+    @Test
+    void skinChangeUploadsThePngAndSavesTheNewSkin() throws IOException {
+        AccountManager m = manager();
+        AccountManager.SavedAccount a = signIn(m);
+        byte[] skin = png(64, 64);
+        AccountManager.SavedAccount changed = m.changeSkin(a.id(), skin, SkinClient.Variant.SLIM, s -> { });
+        assertEquals("slim", skinVariantSent);
+        assertEquals("https://textures.minecraft.net/texture/new", changed.skinUrl());
+        assertEquals("slim", changed.skinVariant());
+        String sent = new String(skinUploaded, StandardCharsets.ISO_8859_1);
+        assertTrue(sent.contains(new String(skin, StandardCharsets.ISO_8859_1)), "the PNG bytes are sent unchanged");
+        assertTrue(sent.contains("filename=\"skin.png\"\r\nContent-Type: image/png"));
+        // Saved for the next start, and the cached session knows the new skin.
+        AccountManager fresh = manager();
+        assertEquals("slim", fresh.selected().orElseThrow().skinVariant());
+        assertEquals("https://textures.minecraft.net/texture/new", m.session(a.id(), s -> { }).profile().skinUrl());
+
+        AccountManager.SavedAccount reset = m.resetSkin(a.id(), s -> { });
+        assertTrue(skinReset);
+        assertEquals("classic", reset.skinVariant());
+        assertEquals("https://textures.minecraft.net/texture/default", reset.skinUrl());
+    }
+
+    @Test
+    void badSkinsAreRefusedBeforeOrBySending() throws IOException {
+        AccountManager m = manager();
+        AccountManager.SavedAccount a = signIn(m);
+        int before = calls.size();
+        assertThrows(SkinClient.SkinException.class, () -> m.changeSkin(a.id(), png(128, 128), SkinClient.Variant.CLASSIC, s -> { }));
+        assertThrows(SkinClient.SkinException.class, () -> m.changeSkin(a.id(), "GIF89a".getBytes(), SkinClient.Variant.CLASSIC, s -> { }));
+        assertThrows(SkinClient.SkinException.class, () -> m.changeSkin(a.id(), new byte[SkinClient.MAX_BYTES + 1], SkinClient.Variant.CLASSIC, s -> { }));
+        assertEquals(before, calls.size(), "nothing was sent for files that are not skins");
+        SkinClient.checkSkin(png(64, 32));
+
+        skinStatus = 400;
+        assertThrows(SkinClient.SkinException.class, () -> m.changeSkin(a.id(), png(64, 64), SkinClient.Variant.CLASSIC, s -> { }));
+        skinStatus = 401;
+        AuthException e = assertThrows(AuthException.class, () -> m.changeSkin(a.id(), png(64, 64), SkinClient.Variant.CLASSIC, s -> { }));
+        assertEquals(AuthException.Reason.SIGN_IN_AGAIN, e.reason);
+    }
+
+    @Test
+    void profileParserReadsTheActiveSkinVariant() throws IOException {
+        JsonObject body = Json.parse("{\"id\":\"069a79f444e94726a5befca90e38aaf5\",\"name\":\"P\",\"skins\":["
+                + "{\"state\":\"INACTIVE\",\"url\":\"https://textures.minecraft.net/texture/old\",\"variant\":\"CLASSIC\"},"
+                + "{\"state\":\"ACTIVE\",\"url\":\"https://textures.minecraft.net/texture/cur\",\"variant\":\"SLIM\"}]}").getAsJsonObject();
+        MinecraftProfile p = MinecraftLogin.parseProfile(body);
+        assertEquals("https://textures.minecraft.net/texture/cur", p.skinUrl());
+        assertEquals("slim", p.skinVariant());
+        JsonObject evil = Json.parse("{\"id\":\"069a79f444e94726a5befca90e38aaf5\",\"name\":\"P\",\"skins\":["
+                + "{\"state\":\"ACTIVE\",\"url\":\"https://evil.example/x.png\",\"variant\":\"WIDE\"}]}").getAsJsonObject();
+        assertNull(MinecraftLogin.parseProfile(evil).skinUrl());
+        assertNull(MinecraftLogin.parseProfile(evil).skinVariant());
     }
 }

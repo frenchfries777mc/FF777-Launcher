@@ -64,6 +64,22 @@ public final class OptionsFile {
         return v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"") ? v.substring(1, v.length() - 1) : v;
     }
 
+    /** Keys in file order (lines without a ':' are skipped). */
+    public List<String> keys() {
+        List<String> out = new ArrayList<>();
+        for (String line : lines) {
+            int colon = line.indexOf(':');
+            if (colon > 0) out.add(line.substring(0, colon));
+        }
+        return out;
+    }
+
+    /** Removes the line for {@code key}, if any. */
+    public void remove(String key) {
+        int i = index(key);
+        if (i >= 0) lines.remove(i);
+    }
+
     public String serialize() {
         return String.join("\n", lines) + (lines.isEmpty() ? "" : "\n");
     }

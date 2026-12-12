@@ -31,7 +31,11 @@ import java.util.function.BooleanSupplier;
  */
 public final class AccountManager {
     /** A saved account. {@code store} names the {@link SecretStore} that holds its refresh token. */
-    public record SavedAccount(UUID id, String name, String skinUrl, String store, long addedAt, long lastUsedAt) {
+    public record SavedAccount(UUID id, String name, String skinUrl, String store, long addedAt, long lastUsedAt,
+                               String skinVariant) {
+        public SavedAccount(UUID id, String name, String skinUrl, String store, long addedAt, long lastUsedAt) {
+            this(id, name, skinUrl, store, addedAt, lastUsedAt, null);
+        }
     }
 
     private static final long SESSION_MARGIN_MS = 10 * 60 * 1000L;
@@ -42,6 +46,7 @@ public final class AccountManager {
     private final AuthConfig config;
     private final MicrosoftAuth microsoft;
     private final MinecraftLogin minecraft;
+    private final SkinClient skins;
     private final Map<String, SecretStore> stores = new HashMap<>();
     private final Map<UUID, MinecraftSession> sessions = new HashMap<>();
     private final List<SavedAccount> accounts = new ArrayList<>();
@@ -66,6 +71,7 @@ public final class AccountManager {
         this.config = config;
         this.microsoft = new MicrosoftAuth(http, config, endpoints, sleeper);
         this.minecraft = new MinecraftLogin(http, endpoints);
+        this.skins = new SkinClient(http, endpoints);
         load();
     }
 
@@ -130,7 +136,7 @@ public final class AccountManager {
             Optional<SavedAccount> old = find(session.profile().id());
             if (old.isPresent() && !old.get().store().equals(store.id())) deleteSecret(old.get());
             account = new SavedAccount(session.profile().id(), session.profile().name(), session.profile().skinUrl(),
-                    store.id(), old.map(SavedAccount::addedAt).orElse(now), now);
+                    store.id(), old.map(SavedAccount::addedAt).orElse(now), now, session.profile().skinVariant());
             accounts.removeIf(a -> a.id().equals(account.id()));
             accounts.add(account);
             selected = account.id();
@@ -173,6 +179,31 @@ public final class AccountManager {
         return session;
     }
 
+    /**
+     * Uploads a new skin for a signed-in account (a PNG of 64×64 or 64×32 pixels) and saves the new skin address.
+     * Offline accounts are not managed here, so they can never reach this.
+     */
+    public SavedAccount changeSkin(UUID id, byte[] png, SkinClient.Variant variant, MinecraftLogin.StepListener steps)
+            throws IOException {
+        SkinClient.checkSkin(png);
+        MinecraftSession session = session(id, steps);
+        return afterSkinChange(id, session, skins.upload(session.accessToken(), png, variant));
+    }
+
+    /** Goes back to the default skin. */
+    public SavedAccount resetSkin(UUID id, MinecraftLogin.StepListener steps) throws IOException {
+        MinecraftSession session = session(id, steps);
+        return afterSkinChange(id, session, skins.reset(session.accessToken()));
+    }
+
+    private synchronized SavedAccount afterSkinChange(UUID id, MinecraftSession session, MinecraftProfile profile) {
+        if (!profile.id().equals(id)) throw new IllegalStateException("The skin service answered for another profile");
+        sessions.put(id, new MinecraftSession(profile, session.accessToken(), session.xuid(), session.expiresAtMillis()));
+        SavedAccount account = find(id).orElseThrow(() -> new IllegalArgumentException("No such account"));
+        touch(account, profile);
+        return find(id).orElseThrow();
+    }
+
     /** Signs out: forgets the account and deletes its saved token. */
     public void remove(UUID id) throws IOException {
         SavedAccount account;
@@ -196,7 +227,7 @@ public final class AccountManager {
 
     private void touch(SavedAccount account, MinecraftProfile profile) {
         SavedAccount updated = new SavedAccount(account.id(), profile.name(), profile.skinUrl(), account.store(),
-                account.addedAt(), System.currentTimeMillis());
+                account.addedAt(), System.currentTimeMillis(), profile.skinVariant());
         int i = accounts.indexOf(account);
         if (i >= 0) accounts.set(i, updated);
         try {
@@ -254,9 +285,11 @@ public final class AccountManager {
                 JsonObject a = e.getAsJsonObject();
                 try {
                     String skin = Json.string(a, "skinUrl");
+                    String variant = Json.string(a, "skinVariant");
+                    if (!"classic".equals(variant) && !"slim".equals(variant)) variant = null;
                     accounts.add(new SavedAccount(UUID.fromString(Json.string(a, "id")), Json.string(a, "name"),
                             MinecraftLogin.isTextureUrl(skin) ? skin : null, Json.string(a, "store"),
-                            Json.number(a, "addedAt", 0), Json.number(a, "lastUsedAt", 0)));
+                            Json.number(a, "addedAt", 0), Json.number(a, "lastUsedAt", 0), variant));
                 } catch (RuntimeException ignored) {
                     // Skip a damaged entry rather than losing the others.
                 }
@@ -282,6 +315,7 @@ public final class AccountManager {
             o.addProperty("id", a.id().toString());
             o.addProperty("name", a.name());
             if (a.skinUrl() != null) o.addProperty("skinUrl", a.skinUrl());
+            if (a.skinVariant() != null) o.addProperty("skinVariant", a.skinVariant());
             o.addProperty("store", a.store());
             o.addProperty("addedAt", a.addedAt());
             o.addProperty("lastUsedAt", a.lastUsedAt());
