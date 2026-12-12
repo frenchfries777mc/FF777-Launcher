@@ -31,6 +31,9 @@ to the release page.
    This produces `launcher-app/build/distributions/ff777-launcher-<version>.zip` and `ff777-launcher-<version>.zip.sig`.
    The task checks the signature against the committed public key before writing it.
 3. Create a GitHub Release with the tag `v<version>` and upload **both** files with exactly these names.
+   Installers for new players can be built at the same time, locally or with the Installers workflow; see
+   [INSTALLERS.md](INSTALLERS.md). Attach them to the release as extra files. The updater only uses the zip and its
+   `.sig`.
 4. Publishing a release is public: double-check the version, notes and files before you press publish.
 
 ## How the update is applied

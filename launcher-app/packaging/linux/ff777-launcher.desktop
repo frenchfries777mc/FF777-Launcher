@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=FF777 Launcher
+Comment=Launcher for the FF777 Minecraft client
+Exec=/opt/ff777-launcher/bin/ff777-launcher
+Icon=/opt/ff777-launcher/lib/ff777-launcher.png
+Terminal=false
+Type=Application
+Categories=Game;
+StartupWMClass=dev-ff777-launcher-app-LauncherApp

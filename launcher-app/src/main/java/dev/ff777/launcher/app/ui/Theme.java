@@ -140,9 +140,7 @@ public final class Theme {
     /** Sets the tokens for the light or dark theme and installs FlatLaf. Call once, before any window is made. */
     public static void install(boolean darkTheme) {
         tokens(darkTheme);
-        regular = load("Pretendard-Regular.otf", Font.PLAIN);
-        semiBold = load("Pretendard-SemiBold.otf", Font.BOLD);
-        bold = load("Pretendard-Bold.otf", Font.BOLD);
+        loadFonts();
 
         FlatLaf.setGlobalExtraDefaults(Map.of(
                 "@accentColor", hex(BLUE_500),
@@ -182,6 +180,13 @@ public final class Theme {
         UIManager.put("OptionPane.background", WHITE);
         UIManager.put("Panel.background", WHITE);
         UIManager.put("TitlePane.unifiedBackground", true);
+    }
+
+    /** Loads the bundled fonts; {@link #install} does this, and the icon export calls it alone, without a look and feel. */
+    static void loadFonts() {
+        regular = load("Pretendard-Regular.otf", Font.PLAIN);
+        semiBold = load("Pretendard-SemiBold.otf", Font.BOLD);
+        bold = load("Pretendard-Bold.otf", Font.BOLD);
     }
 
     private static String hex(Color c) {

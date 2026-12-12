@@ -1,0 +1,58 @@
+# Builds the launcher installers on their own systems and keeps them as workflow artifacts.
+# It never creates or edits a GitHub Release: publishing stays a manual step (docs/RELEASING.md).
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      # jpackage needs the WiX Toolset for exe and msi. Version 5 is pinned so the build stays the same.
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+      - name: Build installers
+        shell: pwsh
+        run: ./gradlew.bat --no-daemon :launcher-app:jpackageExe :launcher-app:jpackageMsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ff777-launcher-windows
+          path: launcher-app/build/jpackage/installers/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+      - name: Build installers
+        run: ./gradlew --no-daemon :launcher-app:jpackageDeb :launcher-app:appImage -PappimagetoolPath="$RUNNER_TEMP/appimagetool"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ff777-launcher-linux
+          path: launcher-app/build/jpackage/installers/*
+          if-no-files-found: error

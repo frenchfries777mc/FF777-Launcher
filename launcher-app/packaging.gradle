@@ -1,0 +1,198 @@
+// ---- installers (see docs/INSTALLERS.md) -------------------------------------------------------------------
+// jpackage turns the installDist output into a self-contained app with its own Java runtime, then into installers.
+// Each installer is built on its own system: exe and msi on Windows (needs WiX), deb and AppImage on Linux.
+// These tasks only build files under build/jpackage; publishing a release stays a manual step (docs/RELEASING.md).
+
+import org.gradle.internal.os.OperatingSystem
+
+def os = OperatingSystem.current()
+def jpackageOut = layout.buildDirectory.dir('jpackage')
+def iconDir = layout.buildDirectory.dir('jpackage/icons')
+
+// Windows and the deb format want a plain number such as 1.2.3.
+def numericVersion = { ->
+	def m = (project.version.toString() =~ /^(\d+(?:\.\d+){0,2})/)
+	m.find() ? m.group(1) : '0.0.0'
+}
+def appName = os.windows ? 'FF777 Launcher' : 'ff777-launcher'
+def appDescription = 'Launcher for the FF777 Minecraft client'
+def appCopyright = 'Copyright (c) 2026 FF777 Client contributors'
+def appVendor = 'FF777'
+def aboutUrl = 'https://github.com/frenchfries777mc/ff777-launcher'
+// Keep this fixed: Windows uses it to replace an older install instead of adding a second one.
+def winUpgradeUuid = 'f30786a1-a414-4e4c-a312-b93d4e24f7a4'
+
+// Modules found with jdeps, plus ones the launcher reaches through reflection or services:
+// jdk.naming.dns for SRV records, jdk.crypto.ec and jdk.charsets for TLS and old servers, jdk.localedata for
+// Korean dates, jdk.unsupported and jdk.accessibility for FlatLaf, JNA and screen readers. Newer launcher versions
+// installed by the updater run on this runtime too, so it is kept generous.
+def runtimeModules = [
+	'java.base', 'java.compiler', 'java.desktop', 'java.logging', 'java.management', 'java.naming', 'java.net.http',
+	'java.prefs', 'java.scripting', 'java.sql', 'java.xml', 'jdk.accessibility', 'jdk.charsets', 'jdk.crypto.ec',
+	'jdk.localedata', 'jdk.management', 'jdk.naming.dns', 'jdk.net', 'jdk.unsupported', 'jdk.zipfs'
+]
+
+// The jpackage of the JDK that runs Gradle, unless -PjpackagePath=... names another one. Its JDK is the runtime
+// that gets bundled, so it must include the jmods folder.
+def jpackageTool = { ->
+	def custom = project.findProperty('jpackagePath')
+	if (custom) return custom.toString()
+	def exe = os.windows ? 'jpackage.exe' : 'jpackage'
+	def tool = new File(System.getProperty('java.home'), "bin/${exe}")
+	if (!tool.exists()) throw new GradleException("No jpackage at ${tool}; run Gradle with a full JDK or pass -PjpackagePath.")
+	tool.absolutePath
+}
+
+def requireOs = { String what, boolean ok ->
+	if (!ok) throw new GradleException("${what} can only be built on that system (this is ${os.name}).")
+}
+
+tasks.register('packageIcons', JavaExec) {
+	group = 'distribution'
+	description = 'Writes the launcher icon as PNG and ICO for the installers.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'dev.ff777.launcher.app.ui.IconExport'
+	jvmArgs '-Djava.awt.headless=true'
+	args iconDir.get().asFile.absolutePath
+	outputs.dir iconDir
+}
+
+def jpackageImage = tasks.register('jpackageImage', Exec) {
+	group = 'distribution'
+	description = 'Builds the self-contained launcher app (with its own Java runtime) under build/jpackage/image.'
+	dependsOn 'installDist', 'packageIcons'
+	def installDir = layout.buildDirectory.dir("install/${application.applicationName}")
+	def imageRoot = jpackageOut.map { it.dir('image') }
+	inputs.dir installDir
+	inputs.dir iconDir
+	inputs.property 'version', project.version.toString()
+	outputs.dir imageRoot
+	doFirst {
+		project.delete(imageRoot)
+		def icon = iconDir.get().file(os.windows ? 'ff777.ico' : 'ff777.png').asFile
+		def jar = "launcher-app-${project.version}.jar"
+		def command = [jpackageTool(), '--type', 'app-image',
+			'--name', appName,
+			'--dest', imageRoot.get().asFile.absolutePath,
+			'--input', installDir.get().dir('lib').asFile.absolutePath,
+			'--main-jar', jar,
+			'--main-class', application.mainClass.get(),
+			'--app-version', numericVersion(),
+			'--vendor', appVendor,
+			'--copyright', appCopyright,
+			'--description', appDescription,
+			'--icon', icon.absolutePath,
+			'--add-modules', runtimeModules.join(','),
+			// Not --strip-native-commands: the updater starts newer versions with this runtime's bin/java.
+			// Locale data is cut to the launcher's two languages and the modules are compressed, to keep it small.
+			'--jlink-options', '--strip-debug --no-header-files --no-man-pages --compress=zip-6 --include-locales=en,ko']
+		commandLine command
+	}
+}
+
+// Windows installers. Both need the WiX Toolset on PATH (see docs/INSTALLERS.md).
+['exe', 'msi'].each { type ->
+	tasks.register("jpackage${type.capitalize()}", Exec) {
+		group = 'distribution'
+		description = "Builds the Windows .${type} installer under build/jpackage/installers."
+		dependsOn jpackageImage
+		def dest = jpackageOut.map { it.dir('installers') }
+		outputs.dir dest
+		doFirst {
+			requireOs("The .${type} installer", os.windows)
+			commandLine jpackageTool(), '--type', type,
+				'--app-image', jpackageOut.get().dir("image/${appName}").asFile.absolutePath,
+				'--dest', dest.get().asFile.absolutePath,
+				'--name', appName,
+				'--app-version', numericVersion(),
+				'--vendor', appVendor,
+				'--copyright', appCopyright,
+				'--description', appDescription,
+				'--about-url', aboutUrl,
+				'--license-file', project.file('../LICENSE').absolutePath,
+				'--win-per-user-install', '--win-dir-chooser',
+				'--win-menu', '--win-menu-group', 'FF777',
+				'--win-shortcut', '--win-shortcut-prompt',
+				'--win-upgrade-uuid', winUpgradeUuid
+		}
+	}
+}
+
+tasks.register('jpackageDeb', Exec) {
+	group = 'distribution'
+	description = 'Builds the Debian/Ubuntu .deb package under build/jpackage/installers.'
+	dependsOn jpackageImage
+	def dest = jpackageOut.map { it.dir('installers') }
+	outputs.dir dest
+	doFirst {
+		requireOs('The .deb package', os.linux)
+		commandLine jpackageTool(), '--type', 'deb',
+			'--app-image', jpackageOut.get().dir("image/${appName}").asFile.absolutePath,
+			'--dest', dest.get().asFile.absolutePath,
+			'--name', appName,
+			'--app-version', numericVersion(),
+			'--vendor', appVendor,
+			'--copyright', appCopyright,
+			'--description', appDescription,
+			'--about-url', aboutUrl,
+			'--license-file', project.file('../LICENSE').absolutePath,
+			'--icon', iconDir.get().file('ff777.png').asFile.absolutePath,
+			// Our own menu entry, so the menu shows "FF777 Launcher" and not the package name.
+			'--resource-dir', project.file('packaging/linux').absolutePath,
+			'--linux-package-name', 'ff777-launcher',
+			'--linux-app-category', 'games',
+			'--linux-menu-group', 'Game',
+			'--linux-shortcut'
+	}
+}
+
+// AppImage: the app image plus AppRun, a .desktop entry and the icon, packed by appimagetool
+// (on PATH, or -PappimagetoolPath=...). jpackage has no AppImage type of its own.
+tasks.register('appImage', Exec) {
+	group = 'distribution'
+	description = 'Builds the Linux AppImage under build/jpackage/installers.'
+	dependsOn jpackageImage
+	def appDir = jpackageOut.map { it.dir('FF777_Launcher.AppDir') }
+	def dest = jpackageOut.map { it.dir('installers') }
+	outputs.dir dest
+	doFirst {
+		requireOs('The AppImage', os.linux)
+		def tool = project.findProperty('appimagetoolPath')?.toString()
+		if (!tool) {
+			tool = System.getenv('PATH').split(File.pathSeparator).collect { new File(it, 'appimagetool') }
+					.find { it.canExecute() }?.absolutePath
+		}
+		if (!tool) throw new GradleException('appimagetool was not found. Put it on PATH or pass -PappimagetoolPath=/path/to/appimagetool.')
+		def dir = appDir.get().asFile
+		project.delete(dir)
+		project.copy {
+			from jpackageOut.get().dir("image/${appName}")
+			into dir
+		}
+		project.copy {
+			from iconDir.get().file('ff777.png')
+			into dir
+			rename { 'ff777-launcher.png' }
+		}
+		def appRun = new File(dir, 'AppRun')
+		appRun.text = '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/bin/ff777-launcher" "$@"\n'
+		appRun.setExecutable(true, false)
+		new File(dir, 'bin/ff777-launcher').setExecutable(true, false)
+		new File(dir, 'ff777-launcher.desktop').text = """[Desktop Entry]
+Type=Application
+Name=FF777 Launcher
+Comment=${appDescription}
+Exec=ff777-launcher
+Icon=ff777-launcher
+Categories=Game;
+Terminal=false
+"""
+		java.nio.file.Files.copy(new File(dir, 'ff777-launcher.png').toPath(), new File(dir, '.DirIcon').toPath())
+		def out = new File(dest.get().asFile, "FF777_Launcher-${numericVersion()}-x86_64.AppImage")
+		out.parentFile.mkdirs()
+		// Extract-and-run lets appimagetool work where FUSE is missing, such as CI containers.
+		environment 'ARCH', 'x86_64'
+		environment 'APPIMAGE_EXTRACT_AND_RUN', '1'
+		commandLine tool, dir.absolutePath, out.absolutePath
+	}
+}

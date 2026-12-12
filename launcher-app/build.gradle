@@ -119,3 +119,5 @@ tasks.register('signDistZip') {
 		println "Signed ${zip.name} -> ${zip.name}.sig"
 	}
 }
+
+apply from: "packaging.gradle"
