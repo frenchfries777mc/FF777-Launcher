@@ -2,7 +2,7 @@
 
 **English** · [한국어](#한국어)
 
-Effective: 2026-12-07 · Applies to the FF777 Launcher and the FF777 mod (Minecraft 26.3, 1.20.4, 1.16.5, 1.8.9).
+Effective: 2026-12-12 · Applies to the FF777 Launcher and the FF777 mod (Minecraft 26.3, 1.20.4, 1.16.5, 1.8.9).
 
 FF777 is an open-source project ([MIT](LICENSE)). Everything below can be checked in the source code. This notice
 describes what the software does; it is not legal advice.
@@ -23,6 +23,8 @@ describes what the software does; it is not legal advice.
 | Skin images | Launcher data folder (`cache/skins`) | To show your avatar |
 | Instances, settings, downloaded game files, mods, logs, crash reports | Launcher data folder | To install and run the game |
 | FF777 mod settings and personal speed record | `config/ff777client.json` in the instance | To keep your HUD and module settings |
+| Play log (`play-log.json`): instance name and seconds played per day, for the last 400 days | Launcher data folder | For the Statistics page |
+| Backups of settings files replaced by "Take settings from…" (`*.ff777-bak`) | Next to the replaced file in the instance | So you can undo the copy |
 
 Minecraft access tokens are kept in memory only and are never written to disk. Tokens are hidden in the launcher's
 logs and in the launch command it shows.
@@ -43,9 +45,12 @@ User-Agent `FF777-Launcher/<version>` (no name, e-mail or device id), as with an
 | Modrinth (`api.modrinth.com` and its file and image servers) | Installing default mods, searching and installing content, checking for updates | Search terms, Minecraft version and loader; for update checks (also when started from the crash helper), and when exporting a modpack, the SHA-512 hashes of the instance's content files (not the files) |
 | GitHub (`api.github.com`, `github.com` and its download server) | Checking for a new launcher version (can be turned off in Settings) and downloading it when you choose to | Nothing besides the request itself |
 | The download addresses listed in a `.mrpack` you import (only `cdn.modrinth.com`, `github.com`, `raw.githubusercontent.com`, `gitlab.com`, over HTTPS) | Importing a modpack | Which files to download |
+| Minecraft servers you saved on the Servers page, and your DNS server for their `_minecraft._tcp` records | When you open the Servers page or press "Check status" | A status request, the way the game's server list asks (no account, name or token) |
+| Minecraft services (`api.minecraftservices.com`) | Only when you press "Apply" or "Use the default skin" in the skin window | The skin PNG and arm model, with your Minecraft access token |
+| mclo.gs (`api.mclo.gs`) | Only when you press "Share link" on the Logs page and confirm | The log, after tokens, account names, UUIDs, e-mail and IP addresses and your user folder name are replaced; at most the last 25,000 lines. Anyone with the link can open it, and mclo.gs's own privacy policy applies |
 
 The launcher opens your web browser only for a small, fixed list of sites (for example the Microsoft sign-in page,
-Modrinth project pages and graphics driver pages).
+Modrinth project pages, graphics driver pages and the mclo.gs page of a log you shared).
 
 To suggest a performance preset, the launcher reads your graphics card name from the game log or from your system
 (`lspci` on Linux). This stays on your computer.
@@ -77,7 +82,7 @@ Changes to this notice are made in this file, so its history is public. Question
 
 ## 한국어
 
-시행일: 2026-12-07 · FF777 런처와 FF777 모드(Minecraft 26.3, 1.20.4, 1.16.5, 1.8.9)에 적용됩니다.
+시행일: 2026-12-12 · FF777 런처와 FF777 모드(Minecraft 26.3, 1.20.4, 1.16.5, 1.8.9)에 적용됩니다.
 
 FF777은 오픈 소스([MIT](LICENSE))이며 아래 내용은 모두 소스 코드에서 확인할 수 있습니다. 이 문서는 소프트웨어가 하는 일을
 설명하는 것이며 법률 자문이 아닙니다.
@@ -98,6 +103,8 @@ FF777은 오픈 소스([MIT](LICENSE))이며 아래 내용은 모두 소스 코�
 | 스킨 이미지 | 런처 데이터 폴더(`cache/skins`) | 프로필 사진 표시 |
 | 인스턴스, 설정, 게임 파일, 모드, 로그, 크래시 리포트 | 런처 데이터 폴더 | 게임 설치·실행 |
 | FF777 모드 설정과 개인 속도 기록 | 인스턴스의 `config/ff777client.json` | HUD·모듈 설정 유지 |
+| 플레이 기록(`play-log.json`): 날짜별 인스턴스 이름과 플레이한 초, 최근 400일 | 런처 데이터 폴더 | 통계 화면 |
+| "설정 가져오기"로 바뀐 설정 파일의 백업(`*.ff777-bak`) | 인스턴스 안, 바뀐 파일 옆 | 되돌리기 |
 
 Minecraft 접속 토큰은 메모리에만 두고 디스크에 쓰지 않습니다. 런처 로그와 실행 명령 표시에서도 토큰은 가려집니다.
 데이터 폴더는 Windows `%APPDATA%\FF777Launcher`, Linux `~/.local/share/ff777-launcher`입니다(`FF777_HOME`을 정하면 그 폴더).
@@ -115,8 +122,11 @@ Minecraft 접속 토큰은 메모리에만 두고 디스크에 쓰지 않습니�
 | Modrinth | 기본 모드 설치, 콘텐츠 검색·설치, 업데이트 확인 | 검색어, Minecraft 버전, 로더. 업데이트 확인(크래시 도우미에서 시작한 경우 포함) 때와 모드팩 내보내기 때는 인스턴스 콘텐츠 파일의 SHA-512 해시(파일 자체는 아님) |
 | GitHub | 새 런처 버전 확인(설정에서 끌 수 있음), 내가 선택했을 때 내려받기 | 요청 외에는 없음 |
 | 가져온 `.mrpack`에 적힌 다운로드 주소(HTTPS의 `cdn.modrinth.com`, `github.com`, `raw.githubusercontent.com`, `gitlab.com`만) | 모드팩 가져오기 | 받을 파일 |
+| 서버 화면에 저장한 Minecraft 서버, 그리고 `_minecraft._tcp` 기록을 찾는 DNS 서버 | 서버 화면을 열 때, "상태 확인"을 누를 때 | 게임의 서버 목록과 같은 상태 요청(계정·이름·토큰 없음) |
+| Minecraft 서비스(`api.minecraftservices.com`) | 스킨 창에서 "적용"이나 "기본 스킨으로 되돌리기"를 누를 때만 | 스킨 PNG와 팔 두께, Minecraft 접속 토큰 |
+| mclo.gs(`api.mclo.gs`) | 로그 화면에서 "링크 공유"를 누르고 확인했을 때만 | 토큰, 계정 이름, UUID, 이메일·IP 주소, 사용자 폴더 이름을 가린 로그(마지막 25,000줄까지). 링크를 가진 사람은 누구나 볼 수 있고 mclo.gs의 개인정보처리방침이 적용됨 |
 
-웹 브라우저는 정해진 몇몇 사이트(Microsoft 로그인 페이지, Modrinth 프로젝트 페이지, 그래픽 드라이버 페이지 등)만 엽니다.
+웹 브라우저는 정해진 몇몇 사이트(Microsoft 로그인 페이지, Modrinth 프로젝트 페이지, 그래픽 드라이버 페이지, 내가 공유한 로그의 mclo.gs 페이지 등)만 엽니다.
 성능 프리셋을 추천하려고 게임 로그나 시스템(Linux는 `lspci`)에서 그래픽카드 이름을 읽지만, 이 정보는 컴퓨터 밖으로 나가지 않습니다.
 
 ### FF777 모드

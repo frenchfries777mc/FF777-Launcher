@@ -45,7 +45,7 @@ public final class Toggle extends JToggleButton {
         boolean on = isSelected();
         java.awt.Color track = on ? Theme.BLUE_500 : Theme.LINE;
         if (!isEnabled()) track = on ? Theme.BLUE_300 : Theme.WHITE_1;
-        else if (getModel().isRollover()) track = on ? Theme.BLUE_700 : new java.awt.Color(0xCBD5E1);
+        else if (getModel().isRollover()) track = on ? Theme.BLUE_700 : Theme.LINE_STRONG;
         g.setColor(track);
         g.fill(new RoundRectangle2D.Float(1, y, 38, 22, 22, 22));
         if (isFocusOwner() && KeyboardFocus.visible()) {
@@ -53,7 +53,7 @@ public final class Toggle extends JToggleButton {
             g.setStroke(new java.awt.BasicStroke(2f));
             g.draw(new RoundRectangle2D.Float(0, y - 1, 40, 24, 24, 24));
         }
-        g.setColor(Theme.WHITE);
+        g.setColor(Theme.ON_ACCENT);
         g.fill(new Ellipse2D.Float(on ? 19 : 3, y + 2, 18, 18));
         g.dispose();
     }

@@ -46,7 +46,7 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 20, 32));
 
-        FButton create = new FButton(I18n.t("instances.new"), Icons.of(Icons.Kind.PLUS, 16, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton create = new FButton(I18n.t("instances.new"), Icons.of(Icons.Kind.PLUS, 16, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         create.addActionListener(e -> nav.newInstance());
         FButton importPack = new FButton(I18n.t("instances.import"), Icons.of(Icons.Kind.DOWNLOAD, 16, Theme.INK_MUTED), FButton.Style.GHOST);
         importPack.addActionListener(e -> PackDialogs.importPack(this, controller));
@@ -121,7 +121,7 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         titleRow.add(Ui.label(instance.name, Theme.semiBold(16f), Theme.INK));
         if (selected) {
             titleRow.add(Box.createHorizontalStrut(10));
-            titleRow.add(new Chip(I18n.t("instances.selected"), Theme.BLUE_500, Theme.WHITE));
+            titleRow.add(new Chip(I18n.t("instances.selected"), Theme.BLUE_500, Theme.ON_ACCENT));
         }
         if (running) {
             titleRow.add(Box.createHorizontalStrut(8));
@@ -137,7 +137,7 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         texts.add(Box.createVerticalGlue());
         row.add(texts, BorderLayout.CENTER);
 
-        FButton play = new FButton(I18n.t("home.play"), Icons.of(Icons.Kind.PLAY, 14, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton play = new FButton(I18n.t("home.play"), Icons.of(Icons.Kind.PLAY, 14, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         play.setEnabled(!controller.busy() && !controller.gameRunning());
         play.addActionListener(e -> {
             controller.select(instance.name);
@@ -178,6 +178,12 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         export.addActionListener(e -> PackDialogs.exportPack(this, controller, instance));
         JMenuItem backups = new JMenuItem(I18n.t("instances.backups"));
         backups.addActionListener(e -> BackupsDialog.show(this, controller, instance));
+        JMenuItem clone = new JMenuItem(I18n.t("instances.clone"));
+        clone.setEnabled(!controller.busy() && !running);
+        clone.addActionListener(e -> InstanceCopyDialogs.cloneInstance(this, controller, instance));
+        JMenuItem takeSettings = new JMenuItem(I18n.t("instances.copySettings"));
+        takeSettings.setEnabled(!running);
+        takeSettings.addActionListener(e -> InstanceCopyDialogs.copySettings(this, controller, instance));
         JMenuItem repair = new JMenuItem(I18n.t("action.repair"));
         repair.setEnabled(!controller.busy() && !running);
         repair.addActionListener(e -> controller.repair(instance));
@@ -196,6 +202,8 @@ public final class InstancesPage extends JPanel implements AppController.Listene
         menu.add(folder);
         menu.add(backups);
         menu.add(export);
+        menu.add(clone);
+        menu.add(takeSettings);
         menu.add(repair);
         menu.addSeparator();
         menu.add(delete);
@@ -226,7 +234,7 @@ public final class InstancesPage extends JPanel implements AppController.Listene
             FontMetrics fm = g.getFontMetrics();
             String text = version;
             while (fm.stringWidth(text) > s - 8 && text.length() > 2) text = text.substring(0, text.length() - 1);
-            g.setColor(Theme.WHITE);
+            g.setColor(Theme.ON_ACCENT);
             g.drawString(text, (s - fm.stringWidth(text)) / 2, y0 + (s - fm.getHeight()) / 2 + fm.getAscent() - 2);
             g.dispose();
         }

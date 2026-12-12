@@ -162,7 +162,7 @@ public final class CrashDialog extends JDialog {
 
     private JComponent finding(CrashReport.Finding f) {
         boolean unknown = f.kind() == CrashReport.Kind.UNKNOWN;
-        RoundedPanel card = new RoundedPanel(new BorderLayout(), unknown ? Theme.WHITE_1 : new Color(0xFEF2F2),
+        RoundedPanel card = new RoundedPanel(new BorderLayout(), unknown ? Theme.WHITE_1 : Theme.DANGER_BG,
                 unknown ? Theme.LINE : Theme.alpha(Theme.DANGER, 60));
         card.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
         JPanel body = Ui.transparent(null);
@@ -181,7 +181,7 @@ public final class CrashDialog extends JDialog {
             evidence.setWrapStyleWord(true);
             evidence.setFont(Theme.mono(11.5f));
             evidence.setForeground(Theme.INK_MUTED);
-            evidence.setBackground(Theme.alpha(Color.WHITE, 200));
+            evidence.setBackground(Theme.alpha(Theme.WHITE, 200));
             evidence.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
             evidence.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
             evidence.getAccessibleContext().setAccessibleName(I18n.t("crash.evidence"));
@@ -265,7 +265,7 @@ public final class CrashDialog extends JDialog {
             }
             case DRIVER_PAGE -> {
                 if (!Links.allowed(a.target())) return null;
-                FButton b = new FButton(I18n.t("crash.action.driver"), Icons.of(Icons.Kind.EXTERNAL, 14, primary ? Theme.WHITE : Theme.INK_MUTED), style);
+                FButton b = new FButton(I18n.t("crash.action.driver"), Icons.of(Icons.Kind.EXTERNAL, 14, primary ? Theme.ON_ACCENT : Theme.INK_MUTED), style);
                 b.setToolTipText(a.target());
                 b.addActionListener(e -> Links.open(a.target()));
                 return b;

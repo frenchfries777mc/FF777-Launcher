@@ -36,7 +36,7 @@ public final class LauncherApp {
         I18n.setLanguage(settings.language);
 
         SwingUtilities.invokeLater(() -> {
-            Theme.install();
+            Theme.install("dark".equals(settings.theme));
             // Standard dialogs (confirmations, errors) follow the launcher's language, not the system's.
             for (String key : new String[]{"ok", "cancel", "yes", "no"}) {
                 javax.swing.UIManager.put("OptionPane." + key + "ButtonText", I18n.t("dialog." + key));

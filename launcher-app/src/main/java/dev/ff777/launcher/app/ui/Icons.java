@@ -13,7 +13,7 @@ import java.awt.geom.RoundRectangle2D;
 /** Small line icons drawn with Java2D, so they stay sharp at any scale and need no image files. */
 public final class Icons {
     public enum Kind { HOME, INSTANCES, LOGS, SETTINGS, PLUS, PLAY, STOP, FOLDER, MORE, CHECK, REFRESH, TRASH, COPY, USER,
-        CONTENT, SEARCH, DOWNLOAD, GAUGE, WARNING, EXTERNAL, LEFT, RIGHT, SERVER, IMAGE, ARCHIVE, UPLOAD }
+        CONTENT, SEARCH, DOWNLOAD, GAUGE, WARNING, EXTERNAL, LEFT, RIGHT, SERVER, IMAGE, ARCHIVE, UPLOAD, CHART }
 
     private Icons() {
     }
@@ -137,6 +137,12 @@ public final class Icons {
                     p.lineTo(8, 14.5);
                     p.lineTo(16, 5.5);
                     g.draw(p);
+                }
+                case CHART -> {
+                    g.draw(new java.awt.geom.Line2D.Float(3, 16.5f, 17, 16.5f));
+                    g.draw(new java.awt.geom.Line2D.Float(5.5f, 13.5f, 5.5f, 10));
+                    g.draw(new java.awt.geom.Line2D.Float(10, 13.5f, 10, 5));
+                    g.draw(new java.awt.geom.Line2D.Float(14.5f, 13.5f, 14.5f, 8));
                 }
                 case REFRESH -> {
                     g.draw(new java.awt.geom.Arc2D.Float(4, 4, 12, 12, 30, 280, java.awt.geom.Arc2D.OPEN));

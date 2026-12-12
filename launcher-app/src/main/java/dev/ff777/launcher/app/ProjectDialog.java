@@ -163,7 +163,7 @@ public final class ProjectDialog extends JDialog {
             install = new FButton(I18n.t("content.installedButton"), Icons.of(Icons.Kind.CHECK, 14, Theme.SUCCESS), FButton.Style.GHOST);
             install.setEnabled(false);
         } else {
-            install = new FButton(I18n.t("project.installTo", instance.name), Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.WHITE),
+            install = new FButton(I18n.t("project.installTo", instance.name), Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.ON_ACCENT),
                     FButton.Style.PRIMARY);
             install.setEnabled(!running && !controller.busy());
             if (running) install.setToolTipText(I18n.t("content.running"));

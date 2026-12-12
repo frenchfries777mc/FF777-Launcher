@@ -40,7 +40,7 @@ public class Logo extends JComponent {
         g.setColor(Theme.BLUE_900);
         g.fill(new RoundRectangle2D.Float(0, 0, pillW, h, 14, 14));
         int baseline = (h - fm.getHeight()) / 2 + fm.getAscent();
-        g.setColor(Theme.WHITE);
+        g.setColor(Theme.ON_ACCENT);
         g.drawString("FF", 12, baseline);
         g.setColor(Theme.GOLD_300);
         g.drawString("777", 12 + ff, baseline);
@@ -65,7 +65,7 @@ public class Logo extends JComponent {
             int w = fm.stringWidth("F7");
             int x = (size - w) / 2;
             int y = (size - fm.getHeight()) / 2 + fm.getAscent();
-            g.setColor(Theme.WHITE);
+            g.setColor(Theme.ON_ACCENT);
             g.drawString("F", x, y);
             g.setColor(Theme.GOLD_300);
             g.drawString("7", x + fm.stringWidth("F"), y);

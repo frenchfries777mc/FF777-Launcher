@@ -121,6 +121,21 @@ public final class SettingsPage extends JPanel implements AppController.Listener
         body.add(left(Ui.row(12, Ui.label(I18n.t("settings.language"), Theme.regular(14f), Theme.INK), language, restart)));
         body.add(Box.createVerticalStrut(14));
 
+        String[] themes = {"light", "dark"};
+        JComboBox<String> theme = new JComboBox<>(new String[]{
+                I18n.t("settings.theme.light"), I18n.t("settings.theme.dark")});
+        theme.setSelectedIndex("dark".equals(controller.settings.theme) ? 1 : 0);
+        theme.setPreferredSize(new Dimension(220, 36));
+        JLabel themeRestart = Ui.label(I18n.t("settings.language.restart"), Theme.regular(13f), Theme.INK_MUTED);
+        themeRestart.setVisible(false);
+        theme.addActionListener(e -> {
+            controller.settings.theme = themes[theme.getSelectedIndex()];
+            controller.saveSettings();
+            themeRestart.setVisible(true);
+        });
+        body.add(left(Ui.row(12, Ui.label(I18n.t("settings.theme"), Theme.regular(14f), Theme.INK), theme, themeRestart)));
+        body.add(Box.createVerticalStrut(14));
+
         JRadioButton keep = new JRadioButton(I18n.t("settings.whilePlaying.keep"), controller.settings.keepOpen);
         JRadioButton minimize = new JRadioButton(I18n.t("settings.whilePlaying.minimize"), !controller.settings.keepOpen);
         keep.setOpaque(false);
@@ -178,7 +193,7 @@ public final class SettingsPage extends JPanel implements AppController.Listener
         accountList.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(accountList);
         fillAccounts();
-        FButton add = new FButton(I18n.t("account.add"), Icons.of(Icons.Kind.PLUS, 16, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton add = new FButton(I18n.t("account.add"), Icons.of(Icons.Kind.PLUS, 16, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         add.addActionListener(e -> navigator.signIn());
         body.add(Box.createVerticalStrut(10));
         body.add(left(add));
@@ -232,7 +247,7 @@ public final class SettingsPage extends JPanel implements AppController.Listener
             JLabel name = Ui.label(a.name(), Theme.semiBold(14f), Theme.INK);
             boolean secure = controller.accounts.securelyStored(a);
             JLabel where = Ui.label(I18n.t(secure ? "settings.account.secure" : "settings.account.file"), Theme.regular(12f),
-                    secure ? Theme.INK_MUTED : new java.awt.Color(0x92400E));
+                    secure ? Theme.INK_MUTED : Theme.WARN_ICON);
             JPanel texts = stack();
             texts.add(name);
             texts.add(where);
@@ -259,7 +274,10 @@ public final class SettingsPage extends JPanel implements AppController.Listener
             Dimension slotSize = new Dimension(96, 38);
             slot.setPreferredSize(slotSize);
             slot.setMaximumSize(slotSize);
-            accountList.add(left(Ui.row(14, texts, slot, out)));
+            FButton skin = new FButton(I18n.t("skin.button"), FButton.Style.GHOST);
+            skin.setToolTipText(I18n.t("skin.title", a.name()));
+            skin.addActionListener(e -> SkinDialog.show(this, controller, a));
+            accountList.add(left(Ui.row(14, texts, slot, skin, out)));
             accountList.add(Box.createVerticalStrut(8));
         }
         accountList.revalidate();

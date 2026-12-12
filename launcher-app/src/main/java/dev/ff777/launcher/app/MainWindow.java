@@ -1,6 +1,7 @@
 package dev.ff777.launcher.app;
 
 import dev.ff777.launcher.BuildInfo;
+import dev.ff777.launcher.app.pages.StatsPage;
 import dev.ff777.launcher.app.pages.HomePage;
 import dev.ff777.launcher.app.pages.ContentPage;
 import dev.ff777.launcher.app.pages.InstancesPage;
@@ -53,6 +54,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
     private Timer noticeTimer;
     private ContentPage contentPage;
     private ScreenshotsPage screenshotsPage;
+    private StatsPage statsPage;
     private boolean updateShown;
 
     public MainWindow(AppController controller) {
@@ -77,6 +79,8 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         screenshotsPage = new ScreenshotsPage(controller);
         pages.add(screenshotsPage, SCREENSHOTS);
         pages.add(new LogsPage(controller), LOGS);
+        statsPage = new StatsPage(controller);
+        pages.add(statsPage, STATS);
         pages.add(new SettingsPage(controller, this), SETTINGS);
         JPanel center = new JPanel(new BorderLayout());
         center.setBackground(Theme.WHITE);
@@ -124,6 +128,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         addNav(side, SERVERS, Icons.Kind.SERVER, I18n.t("nav.servers"));
         addNav(side, CONTENT, Icons.Kind.CONTENT, I18n.t("nav.content"));
         addNav(side, SCREENSHOTS, Icons.Kind.IMAGE, I18n.t("nav.screenshots"));
+        addNav(side, STATS, Icons.Kind.CHART, I18n.t("nav.stats"));
         addNav(side, LOGS, Icons.Kind.LOGS, I18n.t("nav.logs"));
         addNav(side, SETTINGS, Icons.Kind.SETTINGS, I18n.t("nav.settings"));
         side.add(Box.createVerticalGlue());
@@ -190,6 +195,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
         nav.forEach((name, button) -> button.setSelected(name.equals(page)));
         if (page.equals(CONTENT)) contentPage.opened();
         if (page.equals(SCREENSHOTS)) screenshotsPage.opened();
+        if (page.equals(STATS)) statsPage.opened();
     }
 
     @Override
@@ -340,7 +346,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
 
     @Override
     public void notice(String message, boolean warning) {
-        status.setForeground(warning ? new Color(0x92400E) : Theme.SUCCESS);
+        status.setForeground(warning ? Theme.WARN_ICON : Theme.SUCCESS);
         status.setText(StageText.translate(message));
         if (noticeTimer != null) noticeTimer.stop();
         noticeTimer = new Timer(7000, e -> {
@@ -411,7 +417,7 @@ public final class MainWindow extends JFrame implements Navigator, AppController
             String name = accountName.getText();
             String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
             g.setFont(Theme.bold(16f));
-            g.setColor(Theme.WHITE);
+            g.setColor(Theme.ON_ACCENT);
             FontMetrics fm = g.getFontMetrics();
             g.drawString(letter, (38 - fm.stringWidth(letter)) / 2, (38 - fm.getHeight()) / 2 + fm.getAscent());
             g.dispose();

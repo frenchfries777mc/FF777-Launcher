@@ -20,6 +20,8 @@ public final class AppSettings {
 
     /** {@code auto}, {@code ko} or {@code en}. */
     public String language = "auto";
+    /** {@code light} or {@code dark}. */
+    public String theme = "light";
     public String selectedInstance;
     /** Offline player name, used only in development builds. */
     public String offlineName = "Player";
@@ -68,6 +70,7 @@ public final class AppSettings {
 
     private AppSettings sanitized() {
         if (language == null || !(language.equals("auto") || language.equals("ko") || language.equals("en"))) language = "auto";
+        if (!"dark".equals(theme)) theme = "light";
         if (offlineName == null || !offlineName.matches("[A-Za-z0-9_]{3,16}")) offlineName = "Player";
         if (memoryMb != null && (memoryMb < 512 || memoryMb > 65536)) memoryMb = null;
         if (backupKeep < 1 || backupKeep > 50) backupKeep = 5;

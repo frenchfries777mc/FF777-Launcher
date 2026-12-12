@@ -10,6 +10,7 @@ import dev.ff777.launcher.app.ui.Theme;
 import dev.ff777.launcher.app.ui.Ui;
 import dev.ff777.launcher.instance.Instance;
 import dev.ff777.launcher.launch.ServerAddress;
+import dev.ff777.launcher.net.ServerPing;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -23,6 +24,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -32,11 +34,31 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.HierarchyEvent;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Favourite servers: join one with a single click, with the selected instance or one chosen for it. */
 public final class ServersPage extends JPanel implements AppController.Listener {
     private final AppController controller;
     private final JPanel list = Ui.transparent(null);
+    /** Status checks, a few at a time, on daemon threads so they never keep the launcher alive. */
+    private static final ExecutorService PINGS = Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "ff777-server-status");
+        t.setDaemon(true);
+        return t;
+    });
+    /** Statuses older than this are checked again when the page is shown. */
+    private static final long STALE_MILLIS = 60_000;
+    private final ServerPing pinger = new ServerPing();
+    /** Last answer per address; a missing entry means "not checked yet". */
+    private final Map<String, Checked> statuses = new ConcurrentHashMap<>();
+
+    /** One status check: {@code status} null while checking or when the server did not answer. */
+    private record Checked(ServerPing.Status status, boolean done, long at) {
+    }
 
     public ServersPage(AppController controller) {
         super(new BorderLayout());
@@ -44,9 +66,15 @@ public final class ServersPage extends JPanel implements AppController.Listener 
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 20, 32));
 
-        FButton add = new FButton(I18n.t("servers.add"), Icons.of(Icons.Kind.PLUS, 16, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton add = new FButton(I18n.t("servers.add"), Icons.of(Icons.Kind.PLUS, 16, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         add.addActionListener(e -> edit(null));
-        add(Ui.header(I18n.t("servers.title"), I18n.t("servers.subtitle"), add), BorderLayout.NORTH);
+        FButton check = new FButton(I18n.t("servers.status.refresh"), Icons.of(Icons.Kind.REFRESH, 16, Theme.INK), FButton.Style.GHOST);
+        check.addActionListener(e -> checkAll(true));
+        add(Ui.header(I18n.t("servers.title"), I18n.t("servers.subtitle"), Ui.row(8, check, add)), BorderLayout.NORTH);
+        // Check the servers when the page is opened, like the game's server list does; nothing is sent before.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) checkAll(false);
+        });
 
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         JPanel holder = Ui.transparent(new BorderLayout());
@@ -75,6 +103,57 @@ public final class ServersPage extends JPanel implements AppController.Listener 
     @Override
     public void gameStateChanged() {
         refresh();
+    }
+
+    /** Asks every saved server for its status; {@code force} also checks fresh ones. */
+    private void checkAll(boolean force) {
+        long now = System.currentTimeMillis();
+        for (AppSettings.ServerEntry entry : controller.settings.servers) {
+            String address = entry.address;
+            Checked last = statuses.get(address);
+            if (last != null && (!last.done() || (!force && now - last.at() < STALE_MILLIS))) continue;
+            statuses.put(address, new Checked(last == null ? null : last.status(), false, now));
+            PINGS.execute(() -> {
+                ServerPing.Status status;
+                try {
+                    status = pinger.ping(address);
+                } catch (Exception e) {
+                    status = null;
+                }
+                statuses.put(address, new Checked(status, true, System.currentTimeMillis()));
+                SwingUtilities.invokeLater(this::refresh);
+            });
+        }
+        refresh();
+    }
+
+    /** The status line under a server's address. */
+    private JLabel statusLabel(String address) {
+        Checked c = statuses.get(address);
+        JLabel label;
+        if (c == null || (!c.done() && c.status() == null)) {
+            label = Ui.label(I18n.t("servers.status.checking"), Theme.regular(13f), Theme.INK_MUTED);
+        } else if (c.status() == null) {
+            label = Ui.label("\u25CF " + I18n.t("servers.status.offline"), Theme.regular(13f), Theme.DANGER);
+        } else {
+            ServerPing.Status s = c.status();
+            StringBuilder text = new StringBuilder("\u25CF ").append(I18n.t("servers.status.players", s.online(), s.max()));
+            if (s.pingMillis() >= 0) text.append("  \u00B7  ").append(I18n.t("servers.status.ping", s.pingMillis()));
+            String firstLine = s.motd() == null ? "" : s.motd().lines().findFirst().orElse("").strip();
+            if (firstLine.length() > 60) firstLine = firstLine.substring(0, 60) + "\u2026";
+            if (!firstLine.isEmpty()) text.append("  \u00B7  ").append(firstLine);
+            label = Ui.label(text.toString(), Theme.regular(13f), Theme.SUCCESS_TEXT);
+            StringBuilder tip = new StringBuilder("<html>");
+            if (s.version() != null && !s.version().isBlank()) tip.append(escape(I18n.t("servers.status.version", s.version()))).append("<br>");
+            if (s.motd() != null && !s.motd().isBlank()) tip.append(escape(s.motd()).replace("\n", "<br>")).append("<br>");
+            if (!s.samplePlayers().isEmpty()) tip.append(escape(String.join(", ", s.samplePlayers())));
+            label.setToolTipText(tip.length() > 6 ? tip.append("</html>").toString() : null);
+        }
+        return label;
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private void refresh() {
@@ -107,7 +186,7 @@ public final class ServersPage extends JPanel implements AppController.Listener 
     private JComponent row(AppSettings.ServerEntry entry) {
         RoundedPanel row = new RoundedPanel(new BorderLayout(16, 0), Theme.WHITE, Theme.LINE);
         row.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
 
         RoundedPanel badge = new RoundedPanel(new BorderLayout(), Theme.BLUE_900, null).radius(14);
         badge.setPreferredSize(new Dimension(52, 52));
@@ -128,10 +207,14 @@ public final class ServersPage extends JPanel implements AppController.Listener 
         texts.add(name);
         texts.add(Box.createVerticalStrut(4));
         texts.add(meta);
+        JLabel status = statusLabel(entry.address);
+        status.setAlignmentX(Component.LEFT_ALIGNMENT);
+        texts.add(Box.createVerticalStrut(4));
+        texts.add(status);
         texts.add(Box.createVerticalGlue());
         row.add(texts, BorderLayout.CENTER);
 
-        FButton join = new FButton(I18n.t("servers.join"), Icons.of(Icons.Kind.PLAY, 14, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton join = new FButton(I18n.t("servers.join"), Icons.of(Icons.Kind.PLAY, 14, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         join.setEnabled(instance != null && !controller.busy() && !controller.gameRunning());
         join.setToolTipText(controller.canPlay() ? null : I18n.t("home.signInHint"));
         join.addActionListener(e -> {
@@ -239,6 +322,7 @@ public final class ServersPage extends JPanel implements AppController.Listener 
                 existing.instance = chosen;
             }
             saveAndRefresh();
+            checkAll(false);
             return;
         }
     }

@@ -8,6 +8,7 @@ public interface Navigator {
     String CONTENT = "content";
     String SCREENSHOTS = "screenshots";
     String LOGS = "logs";
+    String STATS = "stats";
     String SETTINGS = "settings";
 
     void show(String page);

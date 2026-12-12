@@ -227,7 +227,7 @@ public final class PresetDialog extends JDialog {
         void repaintState() {
             badges.removeAll();
             if (preset == recommended) {
-                badges.add(new Chip(I18n.t("preset.recommended"), Theme.alpha(Theme.GOLD_500, 45), new Color(0x854D0E), Theme.GOLD_500));
+                badges.add(new Chip(I18n.t("preset.recommended"), Theme.alpha(Theme.GOLD_500, 45), Theme.GOLD_TEXT, Theme.GOLD_500));
             }
             if (preset.id().equals(instance.preset)) {
                 badges.add(new Chip(I18n.t("preset.current"), Theme.WHITE, Theme.BLUE_700));

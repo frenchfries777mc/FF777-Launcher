@@ -37,8 +37,8 @@ public final class HomePage extends JPanel implements AppController.Listener {
     private final Navigator nav;
 
     private final JLabel heroCaption = Ui.label("", Theme.semiBold(12f), Theme.BLUE_300);
-    private final JLabel heroName = Ui.label("", Theme.bold(32f), Theme.WHITE);
-    private final JLabel heroMeta = Ui.label("", Theme.regular(14f), Theme.alpha(Theme.WHITE, 210));
+    private final JLabel heroName = Ui.label("", Theme.bold(32f), Theme.ON_ACCENT);
+    private final JLabel heroMeta = Ui.label("", Theme.regular(14f), Theme.alpha(Theme.ON_ACCENT, 210));
     private final JLabel heroPlay = Ui.label("", Theme.regular(13f), Theme.alpha(Theme.GOLD_300, 230));
     private final JPanel chips = Ui.transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final FButton play = new FButton("", Icons.of(Icons.Kind.PLAY, 18, Theme.INK), FButton.Style.ACCENT).radius(14);
@@ -97,7 +97,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
                 }
                 g.dispose();
             }
-        }.gradient(Theme.BLUE_900, new Color(0x1E3A8A)).radius(18);
+        }.gradient(Theme.BLUE_900, Theme.HERO_2).radius(18);
         hero.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
         hero.setAlignmentX(Component.LEFT_ALIGNMENT);
         hero.setMaximumSize(new Dimension(Integer.MAX_VALUE, 250));
@@ -191,7 +191,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
             play.setEnabled(!controller.busy());
             cards.add(card(Theme.BLUE_500, I18n.t("card.performance"), "Sodium · Lithium", I18n.t("card.performance.desc"), null));
             cards.add(card(Theme.GOLD_500, I18n.t("card.graphics"), "Iris", I18n.t("card.graphics.desc"), null));
-            cards.add(card(Theme.BLUE_900, I18n.t("card.ff777"), I18n.t("card.ff777.hud"), I18n.t("card.ff777.desc"), null));
+            cards.add(card(Theme.dark() ? Theme.GOLD_300 : Theme.BLUE_900, I18n.t("card.ff777"), I18n.t("card.ff777.hud"), I18n.t("card.ff777.desc"), null));
         } else {
             boolean running = controller.gameRunning();
             boolean thisRunning = selected.name.equals(controller.runningInstance());
@@ -235,7 +235,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
             boolean shadersPossible = ContentManager.unsupported(selected, ContentType.SHADER) == null;
             cards.add(card(Theme.GOLD_500, I18n.t("card.graphics"), iris ? I18n.t("card.graphics.on") : I18n.t("card.off"),
                     I18n.t("card.graphics.desc"), shadersPossible ? shaders : null));
-            cards.add(card(Theme.BLUE_900, I18n.t("card.ff777"),
+            cards.add(card(Theme.dark() ? Theme.GOLD_300 : Theme.BLUE_900, I18n.t("card.ff777"),
                     ff777 ? I18n.t("card.ff777.on") : I18n.t("card.ff777.soon"),
                     ff777 ? I18n.t("card.ff777.desc") : I18n.t("card.ff777.soonDesc"), null));
 
@@ -325,7 +325,7 @@ public final class HomePage extends JPanel implements AppController.Listener {
 
     private static JComponent heroChip(String text, Color dot) {
         JPanel wrap = Ui.transparent(new BorderLayout());
-        wrap.add(new Chip(text, Theme.alpha(Theme.WHITE, 30), Theme.WHITE, dot), BorderLayout.CENTER);
+        wrap.add(new Chip(text, Theme.alpha(Theme.ON_ACCENT, 30), Theme.ON_ACCENT, dot), BorderLayout.CENTER);
         wrap.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
         return wrap;
     }

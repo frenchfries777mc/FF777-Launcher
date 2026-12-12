@@ -63,7 +63,7 @@ public class FButton extends JButton {
 
     private void updateForeground() {
         switch (style) {
-            case PRIMARY -> setForeground(Theme.WHITE);
+            case PRIMARY -> setForeground(Theme.ON_ACCENT);
             case ACCENT -> setForeground(Theme.INK);
             case DANGER -> setForeground(Theme.DANGER);
             default -> setForeground(Theme.INK);

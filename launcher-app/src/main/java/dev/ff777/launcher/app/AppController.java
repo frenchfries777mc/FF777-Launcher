@@ -23,6 +23,10 @@ import dev.ff777.launcher.launch.LaunchOptions;
 import dev.ff777.launcher.util.ProgressListener;
 import dev.ff777.launcher.version.VersionManifest;
 import dev.ff777.launcher.instance.WorldBackups;
+import dev.ff777.launcher.instance.InstanceCopier;
+import dev.ff777.launcher.stats.PlayLog;
+import dev.ff777.launcher.logs.LogRedactor;
+import dev.ff777.launcher.logs.LogUpload;
 import dev.ff777.launcher.mods.Mrpack;
 import dev.ff777.launcher.mods.ModrinthClient;
 import dev.ff777.launcher.update.UpdateKey;
@@ -43,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.time.ZoneId;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -338,6 +343,54 @@ public final class AppController {
         reloadInstances();
     }
 
+    // ---- clone and settings copy -----------------------------------------------------------------------------
+
+    /** True when a new instance could take this name (valid and not used). */
+    public boolean nameFree(String name) {
+        try {
+            dev.ff777.launcher.instance.InstanceStore.checkName(name);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return !launcher.instances.exists(name);
+    }
+
+    /** Copies an instance under a new name (mods, settings, packs; worlds only if asked) and selects the copy. */
+    public void cloneInstance(Instance source, String newName, boolean includeWorlds) {
+        if (busy() || source == null || source.name.equals(runningInstance)) return;
+        setBusy(I18n.t("status.cloning", source.name));
+        worker.submit(() -> {
+            try {
+                Instance copy = InstanceCopier.cloneInstance(launcher.instances, launcher.instances.load(source.name),
+                        newName, includeWorlds);
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    settings.selectedInstance = copy.name;
+                    saveSettings();
+                    reloadInstances();
+                    for (Listener l : listeners) l.notice(I18n.t("notice.cloned", source.name, copy.name), false);
+                });
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(null);
+                    reloadInstances();
+                    fail(I18n.t("error.clone", source.name), e);
+                });
+            }
+        });
+    }
+
+    /** Which settings an instance has that another one could take. */
+    public List<InstanceCopier.Part> settingsIn(Instance from) {
+        return InstanceCopier.available(launcher.instances, from);
+    }
+
+    /** Copies settings from one instance into another (the target keeps a backup of each file it replaces). */
+    public void copySettings(Instance from, Instance to, Set<InstanceCopier.Part> parts, Consumer<InstanceCopier.Result> onDone) {
+        change(to, null, target -> InstanceCopier.copySettings(launcher.instances, launcher.instances.load(from.name), target, parts),
+                onDone, I18n.t("error.copySettings", to.name));
+    }
+
     // ---- content, presets, computer -------------------------------------------------------------------------
 
     public ContentManager content() {
@@ -627,10 +680,7 @@ public final class AppController {
             skins.submit(() -> {
                 BufferedImage face = null;
                 try {
-                    String name = Hashing.sha1Hex(url.getBytes(StandardCharsets.UTF_8)) + ".png";
-                    Path file = launcher.home.cache().resolve("skins").resolve(name);
-                    if (!Files.isRegularFile(file)) launcher.http().download(url, file, null, -1);
-                    face = SkinFace.from(ImageIO.read(file.toFile()));
+                    face = SkinFace.from(ImageIO.read(skinFile(url).toFile()));
                 } catch (IOException | RuntimeException e) {
                     // No face: the avatar shows the first letter instead.
                 }
@@ -642,6 +692,45 @@ public final class AppController {
             });
         }
         return null;
+    }
+
+    /** Downloads (or reads from the cache) the account's whole skin, for the skin dialog. */
+    public void skin(AccountManager.SavedAccount account, Consumer<BufferedImage> onRead) {
+        String url = account == null ? null : account.skinUrl();
+        if (url == null || !MinecraftLogin.isTextureUrl(url)) {
+            onRead.accept(null);
+            return;
+        }
+        lookup(() -> ImageIO.read(skinFile(url).toFile()), onRead, e -> onRead.accept(null));
+    }
+
+    private Path skinFile(String url) throws IOException {
+        String name = Hashing.sha1Hex(url.getBytes(StandardCharsets.UTF_8)) + ".png";
+        Path file = launcher.home.cache().resolve("skins").resolve(name);
+        if (!Files.isRegularFile(file)) launcher.http().download(url, file, null, -1);
+        return file;
+    }
+
+    /** Uploads a new skin for a Microsoft account; {@code onDone} gets null on failure (already reported). */
+    public void changeSkin(AccountManager.SavedAccount account, byte[] png, dev.ff777.launcher.auth.SkinClient.Variant variant,
+                           Consumer<AccountManager.SavedAccount> onDone) {
+        skinCall(() -> accounts.changeSkin(account.id(), png, variant, step -> { }), onDone);
+    }
+
+    /** Goes back to the default skin. */
+    public void resetSkin(AccountManager.SavedAccount account, Consumer<AccountManager.SavedAccount> onDone) {
+        skinCall(() -> accounts.resetSkin(account.id(), step -> { }), onDone);
+    }
+
+    private void skinCall(IoCall<AccountManager.SavedAccount> call, Consumer<AccountManager.SavedAccount> onDone) {
+        lookup(call, saved -> {
+            accountsChanged();
+            onDone.accept(saved);
+        }, e -> {
+            String message = e instanceof AuthException auth ? AuthText.explain(auth) : e.getMessage();
+            fail(I18n.t("error.skin"), new IOException(message, e));
+            onDone.accept(null);
+        });
     }
 
     private void accountsChanged() {
@@ -770,6 +859,15 @@ public final class AppController {
             } catch (IOException e) {
                 output.add("[FF777] WARNING: " + e.getMessage());
             }
+            if (seconds > 0) {
+                try {
+                    PlayLog log = PlayLog.load(playLogFile());
+                    log.record(name, startedAt, endedAt, ZoneId.systemDefault());
+                    log.save();
+                } catch (IOException e) {
+                    output.add("[FF777] WARNING: " + e.getMessage());
+                }
+            }
             int saved = 0;
             if (backups) {
                 try {
@@ -790,6 +888,34 @@ public final class AppController {
                 if (count > 0) for (Listener l : listeners) l.notice(I18n.t("notice.backedUp", count, name), false);
             });
         });
+    }
+
+    // ---- log sharing ------------------------------------------------------------------------------------------
+
+    /** Hides tokens, account names, UUIDs, e-mail and IP addresses and the home folder in a log. */
+    public LogRedactor redactor() {
+        List<String> names = new ArrayList<>();
+        for (AccountManager.SavedAccount a : accounts.accounts()) names.add(a.name());
+        // The default offline name is a common word in logs ("Player joined"), so only a chosen one is hidden.
+        if (!"Player".equalsIgnoreCase(settings.offlineName)) names.add(settings.offlineName);
+        names.add(System.getProperty("user.name"));
+        return LogRedactor.forCurrentUser(names);
+    }
+
+    /** Sends the log (cleaned again before sending) to mclo.gs; {@code onDone} gets the page address. */
+    public void uploadLog(String log, Consumer<String> onDone, Consumer<Exception> onError) {
+        LogRedactor redactor = redactor();
+        lookup(() -> new LogUpload(launcher.http()).upload(log, redactor), onDone, onError);
+    }
+
+    /** Daily play time per instance, kept on this computer only. */
+    public Path playLogFile() {
+        return launcher.home.root.resolve("play-log.json");
+    }
+
+    /** Reads the play log in the background for the statistics page. */
+    public void playLog(Consumer<PlayLog> onRead) {
+        lookup(() -> PlayLog.load(playLogFile()), onRead, e -> fail(I18n.t("error.stats"), e));
     }
 
     public Path backupsDir(Instance instance) {

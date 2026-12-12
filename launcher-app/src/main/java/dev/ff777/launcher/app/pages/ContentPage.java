@@ -518,7 +518,7 @@ public final class ContentPage extends JPanel implements AppController.Listener 
             });
             action.setToolTipText(I18n.t("content.installedHint"));
         } else {
-            action = new FButton(I18n.t("content.install"), Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.WHITE), FButton.Style.PRIMARY);
+            action = new FButton(I18n.t("content.install"), Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.ON_ACCENT), FButton.Style.PRIMARY);
             action.setEnabled(!running && !controller.busy());
             action.addActionListener(e -> controller.installContent(instance, type, hit.projectId(), hit.title(), null));
         }
@@ -553,7 +553,7 @@ public final class ContentPage extends JPanel implements AppController.Listener 
                     boolean fits = range.fits(info.maxShaderGrade());
                     out.add(new Chip(fits ? I18n.t("content.fits") : I18n.t("content.tooHeavy"),
                             fits ? Theme.alpha(Theme.SUCCESS, 30) : Theme.alpha(Theme.DANGER, 26),
-                            fits ? new Color(0x166534) : new Color(0x991B1B), fits ? Theme.SUCCESS : Theme.DANGER));
+                            fits ? Theme.SUCCESS_TEXT : Theme.DANGER_TEXT, fits ? Theme.SUCCESS : Theme.DANGER));
                 }
             }
         } else if (type == ContentType.RESOURCE_PACK && hit.resolution() != null) {
@@ -577,10 +577,10 @@ public final class ContentPage extends JPanel implements AppController.Listener 
 
     static Color gradeInk(ShaderGrade g) {
         return switch (g) {
-            case POTATO, LOW -> new Color(0x166534);
+            case POTATO, LOW -> Theme.SUCCESS_TEXT;
             case MEDIUM -> Theme.BLUE_700;
-            case HIGH -> new Color(0x854D0E);
-            case SCREENSHOT -> new Color(0x991B1B);
+            case HIGH -> Theme.GOLD_TEXT;
+            case SCREENSHOT -> Theme.DANGER_TEXT;
         };
     }
 
@@ -590,7 +590,7 @@ public final class ContentPage extends JPanel implements AppController.Listener 
         if (modrinthType) {
             if (check != null && !check.updates().isEmpty()) {
                 FButton all = new FButton(I18n.t("content.updateAll", check.updates().size()),
-                        Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.WHITE), FButton.Style.PRIMARY);
+                        Icons.of(Icons.Kind.DOWNLOAD, 14, Theme.ON_ACCENT), FButton.Style.PRIMARY);
                 all.setEnabled(!running && !controller.busy());
                 all.addActionListener(e -> controller.updateContent(instance, type, new ArrayList<>(check.updates().values()), null));
                 installedBar.add(all);
@@ -658,7 +658,7 @@ public final class ContentPage extends JPanel implements AppController.Listener 
         titleRow.add(Box.createHorizontalStrut(8));
         boolean ours = entry.metadata() != null && entry.metadata().id().equals("ff777client");
         if (ours) {
-            titleRow.add(new Chip("FF777", Theme.alpha(Theme.GOLD_500, 45), new Color(0x854D0E), Theme.GOLD_500));
+            titleRow.add(new Chip("FF777", Theme.alpha(Theme.GOLD_500, 45), Theme.GOLD_TEXT, Theme.GOLD_500));
         } else {
             titleRow.add(new Chip(fromModrinth ? "Modrinth" : I18n.t("content.manual"),
                     fromModrinth ? Theme.BLUE_50 : Theme.WHITE_1, fromModrinth ? Theme.BLUE_700 : Theme.INK_MUTED));
@@ -666,7 +666,7 @@ public final class ContentPage extends JPanel implements AppController.Listener 
         if (update != null) {
             titleRow.add(Box.createHorizontalStrut(6));
             titleRow.add(new Chip(I18n.t("content.updateTo", update.latest().versionNumber()), Theme.alpha(Theme.GOLD_500, 45),
-                    new Color(0x854D0E), Theme.GOLD_500));
+                    Theme.GOLD_TEXT, Theme.GOLD_500));
         }
         titleRow.setAlignmentX(LEFT_ALIGNMENT);
         texts.add(Box.createVerticalGlue());
@@ -735,12 +735,12 @@ public final class ContentPage extends JPanel implements AppController.Listener 
     }
 
     private void banner(String text) {
-        RoundedPanel b = new RoundedPanel(new BorderLayout(10, 0), new Color(0xFFF8E1), Theme.alpha(Theme.GOLD_500, 120));
+        RoundedPanel b = new RoundedPanel(new BorderLayout(10, 0), Theme.WARN_BG, Theme.alpha(Theme.GOLD_500, 120));
         b.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
-        JLabel icon = new JLabel(Icons.of(Icons.Kind.WARNING, 18, new Color(0x92400E)));
+        JLabel icon = new JLabel(Icons.of(Icons.Kind.WARNING, 18, Theme.WARN_ICON));
         b.add(icon, BorderLayout.WEST);
-        b.add(Ui.wrapped(text, Theme.regular(13f), new Color(0x78350F), 560), BorderLayout.CENTER);
+        b.add(Ui.wrapped(text, Theme.regular(13f), Theme.WARN_TEXT, 560), BorderLayout.CENTER);
         add(b);
     }
 

@@ -71,7 +71,7 @@ final class BackupsDialog {
         root.add(scroll, BorderLayout.CENTER);
 
         boolean canChange = controller.canChange(instance);
-        FButton restore = new FButton(I18n.t("backups.restore"), Icons.of(Icons.Kind.REFRESH, 16, Theme.WHITE), FButton.Style.PRIMARY);
+        FButton restore = new FButton(I18n.t("backups.restore"), Icons.of(Icons.Kind.REFRESH, 16, Theme.ON_ACCENT), FButton.Style.PRIMARY);
         restore.setEnabled(false);
         list.addListSelectionListener(e -> restore.setEnabled(canChange && list.getSelectedValue() != null));
         restore.setToolTipText(canChange ? null : I18n.t("backups.running"));
