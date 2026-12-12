@@ -5,6 +5,7 @@ import dev.ff777.core.FF777Core;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -45,5 +46,12 @@ abstract class GameRendererMixin {
 	@Redirect(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;prevPitch:F", opcode = Opcodes.GETFIELD))
 	private float ff777$freeLookPrevPitch(Entity entity) {
 		return FF777Client.freeLookCamera(entity) ? FF777Core.get().freeLook().pitch() : entity.prevPitch;
+	}
+
+	/** Fullbright: the lightmap is built with a higher gamma; the player's own option is not changed. */
+	@ModifyExpressionValue(method = "updateLightmap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;gamma:F", opcode = Opcodes.GETFIELD))
+	private float ff777$fullbright(float original) {
+		FF777Core core = FF777Core.get();
+		return core == null ? original : core.fullbright().gamma(original);
 	}
 }

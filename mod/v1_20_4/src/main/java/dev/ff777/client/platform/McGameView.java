@@ -371,4 +371,9 @@ public final class McGameView implements GameView {
 	public String languageCode() {
 		return mc().options.languageCode;
 	}
+
+	@Override
+	public String playerName() {
+		return Minecraft.getInstance().getUser().getName();
+	}
 }

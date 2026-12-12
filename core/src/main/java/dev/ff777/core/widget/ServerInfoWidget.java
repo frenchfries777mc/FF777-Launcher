@@ -18,7 +18,7 @@ public final class ServerInfoWidget extends RowsWidget {
 		boolean sample = ctx.sample();
 		String address = sample ? "play.example.net" : ctx.game.serverAddress();
 		if (showAddress.on()) {
-			out.add(row(ctx.lang.t("hud.server.address"), address == null ? ctx.lang.t("hud.server.single") : address));
+			out.add(row(ctx.lang.t("hud.server.address"), address == null ? ctx.lang.t("hud.server.single") : dev.ff777.core.module.StreamerModule.serverHidden() && !sample ? dev.ff777.core.module.StreamerModule.HIDDEN : address));
 		}
 		if (showPlayers.on()) {
 			int players = sample ? 42 : ctx.game.playerCount();

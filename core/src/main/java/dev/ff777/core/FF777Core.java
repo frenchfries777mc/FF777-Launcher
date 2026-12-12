@@ -15,6 +15,13 @@ import dev.ff777.core.module.Module;
 import dev.ff777.core.module.ModuleManager;
 import dev.ff777.core.module.FreeLookModule;
 import dev.ff777.core.module.ToggleSneakModule;
+import dev.ff777.core.module.ToggleSprintModule;
+import dev.ff777.core.module.FullbrightModule;
+import dev.ff777.core.module.OverlaysModule;
+import dev.ff777.core.module.ParticlesModule;
+import dev.ff777.core.module.ScoreboardModule;
+import dev.ff777.core.module.StreamerModule;
+import dev.ff777.core.module.OldAnimationsModule;
 import dev.ff777.core.module.ZoomModule;
 import dev.ff777.core.policy.ServerPolicyModule;
 import dev.ff777.core.policy.ServerRule;
@@ -77,6 +84,13 @@ public final class FF777Core {
 	private final ZoomModule zoom;
 	private final FreeLookModule freeLook;
 	private final ToggleSneakModule toggleSneak;
+	private final ToggleSprintModule toggleSprint;
+	private final FullbrightModule fullbright;
+	private final OverlaysModule overlays;
+	private final ParticlesModule particles;
+	private final ScoreboardModule scoreboard;
+	private final StreamerModule streamer;
+	private final OldAnimationsModule oldAnimations;
 	private final CrosshairModule crosshair;
 	private final EffectsWidget effects;
 	private final WarningsWidget warnings;
@@ -122,6 +136,13 @@ public final class FF777Core {
 		zoom = modules.register(new ZoomModule());
 		freeLook = modules.register(new FreeLookModule());
 		toggleSneak = modules.register(new ToggleSneakModule());
+		toggleSprint = modules.register(new ToggleSprintModule());
+		fullbright = modules.register(new FullbrightModule());
+		overlays = modules.register(new OverlaysModule());
+		particles = modules.register(new ParticlesModule());
+		scoreboard = modules.register(new ScoreboardModule());
+		streamer = modules.register(new StreamerModule());
+		oldAnimations = modules.register(new OldAnimationsModule());
 		modules.register(new SpeedWidget());
 		modules.register(new CompassWidget());
 		modules.register(new BlockCounterWidget());
@@ -189,6 +210,43 @@ public final class FF777Core {
 
 	public ToggleSneakModule toggleSneak() {
 		return toggleSneak;
+	}
+
+	public ToggleSprintModule toggleSprint() {
+		return toggleSprint;
+	}
+
+	public FullbrightModule fullbright() {
+		return fullbright;
+	}
+
+	public OverlaysModule overlays() {
+		return overlays;
+	}
+
+	public ParticlesModule particles() {
+		return particles;
+	}
+
+	public ScoreboardModule scoreboard() {
+		return scoreboard;
+	}
+
+	public StreamerModule streamer() {
+		return streamer;
+	}
+
+	public OldAnimationsModule oldAnimations() {
+		return oldAnimations;
+	}
+
+	/** Text as the game should draw it (streamer mode hides the player's own name). */
+	public String filterText(String text) {
+		if (!streamer.isActive()) {
+			return text;
+		}
+		streamer.setAlias(lang.t("streamer.alias"));
+		return streamer.filter(text, game.playerName());
 	}
 
 	public GameSession session() {

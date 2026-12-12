@@ -11,9 +11,13 @@ public final class CoordinatesWidget extends RowsWidget {
 	@Override
 	protected void rows(HudContext ctx, List<String[]> out) {
 		boolean sample = ctx.sample();
-		out.add(row("X", format(sample ? 128.5 : ctx.game.x())));
-		out.add(row("Y", format(sample ? 64.0 : ctx.game.y())));
-		out.add(row("Z", format(sample ? -42.3 : ctx.game.z())));
+		if (!sample && dev.ff777.core.module.StreamerModule.coordsHidden()) {
+			out.add(row("XYZ", dev.ff777.core.module.StreamerModule.HIDDEN));
+		} else {
+			out.add(row("X", format(sample ? 128.5 : ctx.game.x())));
+			out.add(row("Y", format(sample ? 64.0 : ctx.game.y())));
+			out.add(row("Z", format(sample ? -42.3 : ctx.game.z())));
+		}
 		String facing = sample ? "north" : ctx.game.facing();
 		out.add(row(ctx.lang.t("hud.facing"), ctx.lang.t("dir." + facing) + " (" + axisHint(facing) + ")"));
 	}

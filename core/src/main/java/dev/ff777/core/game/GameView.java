@@ -164,6 +164,11 @@ public interface GameView {
 		return null;
 	}
 
+	/** The player's own account name (known on the title screen too), or null. */
+	default String playerName() {
+		return null;
+	}
+
 	/** Puts text on the system clipboard (the game's own clipboard support). */
 	default void setClipboard(String text) {
 	}

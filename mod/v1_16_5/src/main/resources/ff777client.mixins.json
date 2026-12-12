@@ -10,12 +10,19 @@
 		"FreeLookCameraMixin",
 		"GameRendererMixin",
 		"GuiMixin",
+		"ItemInHandRendererMixin",
 		"KeyboardInputMixin",
 		"LevelRendererMixin",
+		"LightTextureMixin",
+		"LocalPlayerMixin",
 		"MinecraftAccessor",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
-		"PlayerTabOverlayMixin"
+		"ParticleEngineMixin",
+		"PlayerTabOverlayMixin",
+		"ScoreboardMixin",
+		"ScreenEffectRendererMixin",
+		"StringDecomposerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -6,15 +6,23 @@
 		"BlockItemMixin",
 		"CameraMixin",
 		"ChatComponentMixin",
+		"ClientLevelMixin",
 		"ClientPacketListenerMixin",
 		"EntityTurnMixin",
+		"FirstPersonHandsMixin",
+		"FirstPersonHandsRendererMixin",
 		"FreeLookCameraMixin",
 		"HudMixin",
 		"KeyboardInputMixin",
 		"LevelRendererMixin",
+		"LightTextureMixin",
+		"LocalPlayerMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
-		"PlayerTabOverlayMixin"
+		"PlayerTabOverlayMixin",
+		"ScoreboardMixin",
+		"ScreenEffectRendererMixin",
+		"StringDecomposerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -347,4 +347,9 @@ public final class McGameView implements GameView {
 	public void setClipboard(String text) {
 		net.minecraft.client.gui.screen.Screen.setClipboard(text);
 	}
+
+	@Override
+	public String playerName() {
+		return mc().getSession() == null ? null : mc().getSession().getUsername();
+	}
 }

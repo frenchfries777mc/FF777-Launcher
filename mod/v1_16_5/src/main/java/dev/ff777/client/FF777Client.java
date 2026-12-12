@@ -77,6 +77,9 @@ public final class FF777Client implements ClientModInitializer {
 			while (mc.options.keyShift.consumeClick()) {
 				core.toggleSneak().onSneakPressed();
 			}
+			while (mc.options.keySprint.consumeClick()) {
+				core.toggleSprint().onSprintPressed();
+			}
 			updateSmoothCamera(mc, core);
 			updateFreeLook(mc, core);
 			core.onTick();

@@ -51,7 +51,8 @@ public final class DeathPointWidget extends RowsWidget {
 			}
 			return;
 		}
-		out.add(row(ctx.lang.t("hud.death.title"), Math.round(Math.floor(pos[0])) + " " + Math.round(Math.floor(pos[1])) + " " + Math.round(Math.floor(pos[2]))));
+		out.add(row(ctx.lang.t("hud.death.title"), !ctx.sample() && dev.ff777.core.module.StreamerModule.coordsHidden() ? dev.ff777.core.module.StreamerModule.HIDDEN
+			: Math.round(Math.floor(pos[0])) + " " + Math.round(Math.floor(pos[1])) + " " + Math.round(Math.floor(pos[2]))));
 		if (ctx.sample() || sameDimension(ctx)) {
 			double x = ctx.sample() ? 0 : ctx.game.x();
 			double z = ctx.sample() ? 0 : ctx.game.z();

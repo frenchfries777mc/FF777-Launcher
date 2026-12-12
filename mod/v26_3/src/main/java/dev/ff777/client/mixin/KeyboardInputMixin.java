@@ -17,11 +17,17 @@ abstract class KeyboardInputMixin {
 	@Final
 	private Options options;
 
-	/** Toggle sneak: the sneak key counts as held while toggled. Only the sneak key is touched. */
+	/** Toggle sneak and toggle sprint: the key counts as held while toggled. Only those two keys are touched. */
 	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
 	private boolean ff777$toggleSneak(KeyMapping key, Operation<Boolean> original) {
 		boolean down = original.call(key);
 		FF777Core core = FF777Core.get();
-		return core != null && key == options.keyShift ? core.toggleSneak().sneakDown(down) : down;
+		if (core == null) {
+			return down;
+		}
+		if (key == options.keySprint) {
+			return core.toggleSprint().sprintDown(down);
+		}
+		return key == options.keyShift ? core.toggleSneak().sneakDown(down) : down;
 	}
 }
