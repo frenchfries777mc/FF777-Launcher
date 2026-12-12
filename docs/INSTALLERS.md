@@ -74,5 +74,5 @@ planned before the first stable release.
 
 On Linux (JDK 21): `jpackageImage` builds and the app starts with the bundled runtime (Servers page with live status,
 Statistics page); `jpackageDeb` builds a package with the right menu entry and dependencies; the AppImage folder is
-assembled and starts from `AppRun`. The Windows installers and the final AppImage file have not been built yet; the
-GitHub Actions workflow is ready for that.
+assembled and starts from `AppRun`. On 2026-12-12 the Installers workflow built all four files (Windows `.exe` and
+`.msi`, Linux `.deb` and AppImage) with JDK 25. Installing and starting them on a real Windows PC is still to be checked.
