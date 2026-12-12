@@ -70,6 +70,25 @@ public final class McCanvas implements Canvas {
 	}
 
 	@Override
+	public void itemWithCount(Object itemHandle, int x, int y) {
+		if (itemHandle instanceof ItemStack) {
+			// The game's overlay code leaves lighting and the depth test switched on, which would grey out
+			// everything drawn after it: put both back the way they were.
+			boolean depth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
+			item(itemHandle, x, y);
+			MinecraftClient.getInstance().getItemRenderer().renderGuiItemOverlay(font, (ItemStack) itemHandle, x, y);
+			GlStateManager.disableLighting();
+			if (depth) {
+				GlStateManager.enableDepthTest();
+			} else {
+				GlStateManager.disableDepthTest();
+			}
+			GlStateManager.enableBlend();
+			GlStateManager.color(1f, 1f, 1f, 1f);
+		}
+	}
+
+	@Override
 	public void effectIcon(Object effectHandle, int x, int y, int size) {
 		if (effectHandle instanceof StatusEffect && ((StatusEffect) effectHandle).hasIcon()) {
 			int icon = ((StatusEffect) effectHandle).getIconLevel();

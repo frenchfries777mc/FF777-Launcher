@@ -2,6 +2,7 @@ package dev.ff777.core.game;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * View of the running game, implemented by each Minecraft version adapter.
@@ -171,6 +172,58 @@ public interface GameView {
 
 	/** Puts text on the system clipboard (the game's own clipboard support). */
 	default void setClipboard(String text) {
+	}
+
+	// ---- Inventory, item use, world and controls (2026-12, second batch) ----
+
+	/**
+	 * The 27 main inventory slots (the three rows above the hotbar), left to right and top to bottom, with null for
+	 * an empty slot. An empty list means this version does not provide it.
+	 */
+	default List<ItemInfo> inventory() {
+		return Collections.emptyList();
+	}
+
+	/** Free slots in the hotbar and main inventory together, or -1 when unknown. */
+	default int emptySlots() {
+		return -1;
+	}
+
+	/** What the player is using right now (drawing a bow, blocking...). */
+	default UseKind useKind() {
+		return UseKind.NONE;
+	}
+
+	/** Ticks the current item has been in use. */
+	default int useTicks() {
+		return 0;
+	}
+
+	/** Ticks a crossbow needs to load (shorter with Quick Charge). */
+	default int useChargeTicks() {
+		return 25;
+	}
+
+	/** Name of the singleplayer world being played, or null on a server / on the title screen. */
+	default String worldName() {
+		return null;
+	}
+
+	/** Text on the system clipboard, or null when there is none. */
+	default String getClipboard() {
+		return null;
+	}
+
+	/** Every key binding of the game, in the order of the controls screen. */
+	default List<KeyBindingInfo> keyBindings() {
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Binds keys as given (binding id to the {@link KeyBindingInfo#key} form) and saves the game options. Bindings
+	 * not mentioned keep their key.
+	 */
+	default void applyKeyBindings(Map<String, String> keys) {
 	}
 
 	// ---- Display toggles ----

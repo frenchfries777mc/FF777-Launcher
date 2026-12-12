@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import dev.ff777.core.widget.HudContext;
 import dev.ff777.core.widget.HudLayout;
 import dev.ff777.core.widget.HudProfiles;
+import dev.ff777.core.widget.HudShareCode;
 import dev.ff777.core.widget.HudWidget;
 import dev.ff777.core.widget.SnapGuides;
 import java.util.ArrayDeque;
@@ -80,6 +81,8 @@ public final class HudEditorScreen extends UiScreen {
 	private HudWidget lastNudged;
 	private long lastNudgedNanos;
 	private UiButton profileButton;
+	private String flashText;
+	private long flashUntil;
 
 	/** A widget just turned on while others are pinned: placed in the middle of the screen once its size is known. */
 	private HudWidget placeInMiddle;
@@ -237,6 +240,30 @@ public final class HudEditorScreen extends UiScreen {
 				}
 			});
 		}
+		menuLabels.add("   " + core.lang().t("editor.share.copy"));
+		menuActions.add(new Runnable() {
+			@Override
+			public void run() {
+				core.game().setClipboard(HudShareCode.encode(core.modules().widgets()));
+				flash(core.lang().t("editor.share.copied"));
+			}
+		});
+		menuLabels.add("   " + core.lang().t("editor.share.paste"));
+		menuActions.add(new Runnable() {
+			@Override
+			public void run() {
+				Snapshot before = new Snapshot(core.modules().widgets());
+				try {
+					int n = HudShareCode.apply(core.game().getClipboard(), core.modules().widgets());
+					history.push(before);
+					selected = null;
+					core.saveConfig();
+					flash(core.lang().t("editor.share.pasted", n));
+				} catch (IllegalArgumentException e) {
+					flash(core.lang().t("editor.share.invalid"));
+				}
+			}
+		});
 		int h = menuLabels.size() * MENU_ROW + 4;
 		menuWidget = null;
 		menuOpen = true;
@@ -257,7 +284,19 @@ public final class HudEditorScreen extends UiScreen {
 		canvas.text(name, x + 3, y + 2, Theme.WHITE, false);
 	}
 
+	private void flash(String text) {
+		flashText = text;
+		flashUntil = System.nanoTime() + 3_000_000_000L;
+	}
+
 	private void renderToolbar(Canvas canvas, int mx, int my) {
+		if (flashText != null && System.nanoTime() < flashUntil) {
+			int fw = canvas.textWidth(flashText) + 12;
+			int fx = (width - fw) / 2;
+			int fy = toolbarY - 20;
+			canvas.rect(fx, fy, fw, 16, Theme.BLUE_900);
+			canvas.centeredText(flashText, width / 2, fy + 4, Theme.WHITE, false);
+		}
 		canvas.rect(toolbarX, toolbarY, toolbarW, TOOLBAR_H, Theme.WHITE);
 		canvas.outline(toolbarX, toolbarY, toolbarW, TOOLBAR_H, Theme.LINE);
 		canvas.rect(toolbarX, toolbarY, 2, TOOLBAR_H, Theme.GOLD_500);

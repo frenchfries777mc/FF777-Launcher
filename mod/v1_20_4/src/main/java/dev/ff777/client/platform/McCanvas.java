@@ -44,6 +44,14 @@ public final class McCanvas implements Canvas {
 	}
 
 	@Override
+	public void itemWithCount(Object itemHandle, int x, int y) {
+		if (itemHandle instanceof ItemStack stack) {
+			graphics.renderItem(stack, x, y);
+			graphics.renderItemDecorations(font, stack, x, y);
+		}
+	}
+
+	@Override
 	public void effectIcon(Object effectHandle, int x, int y, int size) {
 		if (effectHandle instanceof MobEffect effect) {
 			graphics.blit(x, y, 0, size, size, Minecraft.getInstance().getMobEffectTextures().get(effect));

@@ -16,6 +16,11 @@ public interface Canvas {
 	/** Draws a 16x16 item icon. {@code itemHandle} is the version's own item stack object. */
 	void item(Object itemHandle, int x, int y);
 
+	/** Like {@link #item}, plus the game's own stack count and durability bar on top of the icon. */
+	default void itemWithCount(Object itemHandle, int x, int y) {
+		item(itemHandle, x, y);
+	}
+
 	/**
 	 * Draws a status effect icon at {@code size} x {@code size}. {@code effectHandle} is the version's own effect
 	 * object from {@code EffectInfo#handle}. Versions without effect icons draw nothing.

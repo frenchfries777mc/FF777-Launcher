@@ -6,7 +6,11 @@ import dev.ff777.core.game.GameKey;
 import dev.ff777.core.game.GameView;
 import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.game.ItemKind;
+import dev.ff777.core.game.KeyBindingInfo;
+import dev.ff777.core.game.UseKind;
 import java.util.ArrayList;
+import java.util.Map;
+import net.minecraft.util.UseAction;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
@@ -351,5 +355,94 @@ public final class McGameView implements GameView {
 	@Override
 	public String playerName() {
 		return mc().getSession() == null ? null : mc().getSession().getUsername();
+	}
+
+	@Override
+	public List<ItemInfo> inventory() {
+		ClientPlayerEntity player = mc().player;
+		List<ItemInfo> out = new ArrayList<ItemInfo>();
+		if (player == null) {
+			return out;
+		}
+		ItemStack[] items = player.inventory.main;
+		for (int slot = 9; slot < 36 && slot < items.length; slot++) {
+			out.add(items[slot] == null ? null : info(items[slot]));
+		}
+		return out;
+	}
+
+	@Override
+	public int emptySlots() {
+		ClientPlayerEntity player = mc().player;
+		if (player == null) {
+			return -1;
+		}
+		int empty = 0;
+		for (ItemStack stack : player.inventory.main) {
+			if (stack == null) {
+				empty++;
+			}
+		}
+		return empty;
+	}
+
+	@Override
+	public UseKind useKind() {
+		ClientPlayerEntity player = mc().player;
+		if (player == null || !player.isUsingItem() || player.getMainHandStack() == null) {
+			return UseKind.NONE;
+		}
+		UseAction action = player.getMainHandStack().getUseAction();
+		if (action == UseAction.BOW) {
+			return UseKind.BOW;
+		}
+		// On 1.8, "blocking" is a raised sword.
+		return action == UseAction.BLOCK ? UseKind.SHIELD : UseKind.OTHER;
+	}
+
+	@Override
+	public int useTicks() {
+		ClientPlayerEntity player = mc().player;
+		return player == null ? 0 : player.getItemUseTicks();
+	}
+
+	@Override
+	public String worldName() {
+		MinecraftClient mc = mc();
+		return mc.getServer() == null ? null : mc.getServer().getLevelName();
+	}
+
+	@Override
+	public String getClipboard() {
+		return net.minecraft.client.gui.screen.Screen.getClipboard();
+	}
+
+	@Override
+	public List<KeyBindingInfo> keyBindings() {
+		List<KeyBindingInfo> out = new ArrayList<KeyBindingInfo>();
+		for (KeyBinding key : mc().options.allKeys) {
+			int code = key.getCode();
+			out.add(new KeyBindingInfo(key.getTranslationKey(), I18n.translate(key.getTranslationKey()),
+				code == 0 ? "" : String.valueOf(code), GameOptions.getFormattedNameForKeyCode(code)));
+		}
+		return out;
+	}
+
+	@Override
+	public void applyKeyBindings(Map<String, String> keys) {
+		MinecraftClient mc = mc();
+		for (KeyBinding key : mc.options.allKeys) {
+			String saved = keys.get(key.getTranslationKey());
+			if (saved == null) {
+				continue;
+			}
+			try {
+				key.setCode(saved.isEmpty() ? 0 : Integer.parseInt(saved));
+			} catch (NumberFormatException ignored) {
+				// Not a 1.8 key code: keep the current key.
+			}
+		}
+		KeyBinding.updateKeysByCode();
+		mc.options.save();
 	}
 }

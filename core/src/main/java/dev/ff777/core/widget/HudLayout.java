@@ -70,19 +70,21 @@ public final class HudLayout {
 			y += size[1] + GAP;
 		}
 
-		int total = 0;
-		for (HudWidget widget : rightCenter) {
-			total += sizes.get(widget)[1] + GAP;
-		}
-		y = Math.max(MARGIN, (screenHeight - (total - GAP)) / 2);
-		for (HudWidget widget : rightCenter) {
+		y = MARGIN;
+		for (HudWidget widget : topRight) {
 			int[] size = sizes.get(widget);
 			out.put(widget, new int[] {screenWidth - MARGIN - size[0], y, size[0], size[1]});
 			y += size[1] + GAP;
 		}
+		int topRightEnd = y;
 
-		y = MARGIN;
-		for (HudWidget widget : topRight) {
+		int total = 0;
+		for (HudWidget widget : rightCenter) {
+			total += sizes.get(widget)[1] + GAP;
+		}
+		// Centered on the right edge, but never on top of the top-right stack.
+		y = Math.max(Math.max(MARGIN, (screenHeight - (total - GAP)) / 2), topRight.isEmpty() ? MARGIN : topRightEnd);
+		for (HudWidget widget : rightCenter) {
 			int[] size = sizes.get(widget);
 			out.put(widget, new int[] {screenWidth - MARGIN - size[0], y, size[0], size[1]});
 			y += size[1] + GAP;

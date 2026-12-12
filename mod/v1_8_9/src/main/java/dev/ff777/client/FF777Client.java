@@ -19,6 +19,8 @@ public final class FF777Client implements ClientModInitializer {
 	public static final KeyBinding MENU_KEY = new KeyBinding("key.ff777client.menu", Keyboard.KEY_RSHIFT, CATEGORY);
 	public static final KeyBinding ZOOM_KEY = new KeyBinding("key.ff777client.zoom", Keyboard.KEY_C, CATEGORY);
 	public static final KeyBinding FREE_LOOK_KEY = new KeyBinding("key.ff777client.freelook", Keyboard.KEY_LMENU, CATEGORY);
+	public static final KeyBinding STOPWATCH_KEY = new KeyBinding("key.ff777client.stopwatch", Keyboard.KEY_K, CATEGORY);
+	public static final KeyBinding WAYPOINT_KEY = new KeyBinding("key.ff777client.waypoint", Keyboard.KEY_B, CATEGORY);
 
 	private static boolean smoothCameraApplied;
 	private static boolean smoothCameraBefore;
@@ -55,6 +57,12 @@ public final class FF777Client implements ClientModInitializer {
 		}
 		while (mc.options.sprintKey.wasPressed()) {
 			core.toggleSprint().onSprintPressed();
+		}
+		while (STOPWATCH_KEY.wasPressed()) {
+			core.onStopwatchKey();
+		}
+		while (WAYPOINT_KEY.wasPressed()) {
+			core.addWaypoint();
 		}
 		updateSmoothCamera(mc, core);
 		updateFreeLook(mc, core);

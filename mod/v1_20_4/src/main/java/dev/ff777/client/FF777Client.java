@@ -28,6 +28,8 @@ public final class FF777Client implements ClientModInitializer {
 	private static KeyMapping menuKey;
 	private static KeyMapping zoomKey;
 	private static KeyMapping freeLookKey;
+	private static KeyMapping stopwatchKey;
+	private static KeyMapping waypointKey;
 	private static boolean cameraApplied;
 	private static CameraType cameraBefore;
 	private static boolean smoothCameraApplied;
@@ -48,6 +50,8 @@ public final class FF777Client implements ClientModInitializer {
 		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.menu", InputConstants.KEY_RSHIFT, CATEGORY));
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.zoom", InputConstants.KEY_C, CATEGORY));
 		freeLookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.freelook", GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
+		stopwatchKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.stopwatch", InputConstants.KEY_K, CATEGORY));
+		waypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.ff777client.waypoint", InputConstants.KEY_B, CATEGORY));
 
 		HudRenderCallback.EVENT.register((graphics, tickDelta) -> {
 			Minecraft mc = Minecraft.getInstance();
@@ -81,6 +85,12 @@ public final class FF777Client implements ClientModInitializer {
 			}
 			while (mc.options.keySprint.consumeClick()) {
 				core.toggleSprint().onSprintPressed();
+			}
+			while (stopwatchKey.consumeClick()) {
+				core.onStopwatchKey();
+			}
+			while (waypointKey.consumeClick()) {
+				core.addWaypoint();
 			}
 			updateSmoothCamera(mc, core);
 			updateFreeLook(mc, core);

@@ -23,6 +23,12 @@ import dev.ff777.core.module.ScoreboardModule;
 import dev.ff777.core.module.StreamerModule;
 import dev.ff777.core.module.OldAnimationsModule;
 import dev.ff777.core.module.ZoomModule;
+import dev.ff777.core.module.KeyPresetsModule;
+import dev.ff777.core.widget.InventoryWidget;
+import dev.ff777.core.widget.StopwatchWidget;
+import dev.ff777.core.widget.TpsWidget;
+import dev.ff777.core.widget.UseBarWidget;
+import dev.ff777.core.widget.WaypointsWidget;
 import dev.ff777.core.policy.ServerPolicyModule;
 import dev.ff777.core.policy.ServerRule;
 import dev.ff777.core.session.GameSession;
@@ -91,6 +97,9 @@ public final class FF777Core {
 	private final ScoreboardModule scoreboard;
 	private final StreamerModule streamer;
 	private final OldAnimationsModule oldAnimations;
+	private final TpsWidget tps;
+	private final StopwatchWidget stopwatch;
+	private final WaypointsWidget waypoints;
 	private final CrosshairModule crosshair;
 	private final EffectsWidget effects;
 	private final WarningsWidget warnings;
@@ -143,6 +152,12 @@ public final class FF777Core {
 		scoreboard = modules.register(new ScoreboardModule());
 		streamer = modules.register(new StreamerModule());
 		oldAnimations = modules.register(new OldAnimationsModule());
+		tps = modules.register(new TpsWidget());
+		modules.register(new InventoryWidget());
+		modules.register(new UseBarWidget());
+		stopwatch = modules.register(new StopwatchWidget());
+		waypoints = modules.register(new WaypointsWidget());
+		modules.register(new KeyPresetsModule());
 		modules.register(new SpeedWidget());
 		modules.register(new CompassWidget());
 		modules.register(new BlockCounterWidget());
@@ -238,6 +253,34 @@ public final class FF777Core {
 
 	public OldAnimationsModule oldAnimations() {
 		return oldAnimations;
+	}
+
+	/** The server's time update arrived (once per 20 server ticks); only its arrival time is used. */
+	public void onTimeUpdate() {
+		tps.onTimeUpdate(System.nanoTime());
+	}
+
+	/** The stopwatch key was pressed. */
+	public void onStopwatchKey() {
+		stopwatch.onKey(System.nanoTime());
+	}
+
+	public WaypointsWidget waypoints() {
+		return waypoints;
+	}
+
+	/** Saves the player's position as a waypoint (key or button) and says so on screen. */
+	public WaypointsWidget.Waypoint addWaypoint() {
+		if (!waypoints.isActive() || !game.inWorld()) {
+			return null;
+		}
+		Lang l = lang();
+		WaypointsWidget.Waypoint w = waypoints.add(game, l.t("waypoint.point", waypoints.here(game).size() + 1));
+		notices.show(w == null ? l.t("waypoints.full") : l.t("waypoints.added", w.name), System.nanoTime());
+		if (w != null) {
+			saveConfig();
+		}
+		return w;
 	}
 
 	/** Text as the game should draw it (streamer mode hides the player's own name). */

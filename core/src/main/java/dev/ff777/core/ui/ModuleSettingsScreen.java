@@ -2,6 +2,7 @@ package dev.ff777.core.ui;
 
 import dev.ff777.core.FF777Core;
 import dev.ff777.core.module.CrosshairModule;
+import dev.ff777.core.module.HasScreen;
 import dev.ff777.core.module.InfoProvider;
 import dev.ff777.core.module.Module;
 import dev.ff777.core.module.setting.BoolSetting;
@@ -79,6 +80,17 @@ public final class ModuleSettingsScreen extends UiScreen {
 				core.host().open(parent);
 			}
 		}).bounds(panelX + panelW - MARGIN - bw, by, bw, 18));
+		if (module instanceof HasScreen) {
+			final HasScreen own = (HasScreen) module;
+			final UiScreen self = this;
+			buttons.add(new UiButton(core.lang().t(own.screenButtonKey()), UiButton.Style.ACCENT, new Runnable() {
+				@Override
+				public void run() {
+					core.saveConfig();
+					core.host().open(own.createScreen(core, self));
+				}
+			}).bounds(panelX + (panelW - 110) / 2, by, 110, 18));
+		}
 		clampScroll();
 	}
 

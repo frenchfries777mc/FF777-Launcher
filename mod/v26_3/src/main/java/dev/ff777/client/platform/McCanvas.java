@@ -46,6 +46,14 @@ public final class McCanvas implements Canvas {
 	}
 
 	@Override
+	public void itemWithCount(Object itemHandle, int x, int y) {
+		if (itemHandle instanceof ItemStack stack) {
+			graphics.item(stack, x, y);
+			graphics.itemDecorations(font, stack, x, y);
+		}
+	}
+
+	@Override
 	@SuppressWarnings("unchecked")
 	public void effectIcon(Object effectHandle, int x, int y, int size) {
 		if (effectHandle instanceof Holder<?> holder && holder.value() instanceof MobEffect) {

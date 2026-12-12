@@ -175,7 +175,7 @@ public final class MenuScreen extends UiScreen {
 	}
 
 	static boolean hasSettings(Module module) {
-		return !module.settings().isEmpty() || module instanceof InfoProvider;
+		return !module.settings().isEmpty() || module instanceof InfoProvider || module instanceof dev.ff777.core.module.HasScreen;
 	}
 
 	/** Hit box of the settings icon on a card: {x, y, w, h}. */

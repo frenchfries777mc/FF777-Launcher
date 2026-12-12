@@ -26,5 +26,7 @@ abstract class TranslationStorageMixin {
 		translations.put("key.ff777client.menu", korean ? "FF777 메뉴 열기" : "Open FF777 menu");
 		translations.put("key.ff777client.zoom", korean ? "줌" : "Zoom");
 		translations.put("key.ff777client.freelook", korean ? "자유 시점" : "Free look");
+		translations.put("key.ff777client.stopwatch", korean ? "스톱워치 시작 / 정지 / 초기화" : "Stopwatch: start / stop / reset");
+		translations.put("key.ff777client.waypoint", korean ? "현재 위치를 웨이포인트로 저장" : "Save waypoint here");
 	}
 }

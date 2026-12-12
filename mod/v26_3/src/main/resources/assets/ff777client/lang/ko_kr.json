@@ -2,5 +2,7 @@
 	"key.category.ff777client.main": "FF777 Client",
 	"key.ff777client.menu": "FF777 메뉴 열기",
 	"key.ff777client.zoom": "줌",
-	"key.ff777client.freelook": "자유 시점"
+	"key.ff777client.freelook": "자유 시점",
+	"key.ff777client.stopwatch": "스톱워치 시작 / 정지 / 초기화",
+	"key.ff777client.waypoint": "현재 위치를 웨이포인트로 저장"
 }

@@ -7,7 +7,11 @@ import dev.ff777.core.game.GameKey;
 import dev.ff777.core.game.GameView;
 import dev.ff777.core.game.ItemInfo;
 import dev.ff777.core.game.ItemKind;
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.ff777.core.game.KeyBindingInfo;
+import dev.ff777.core.game.UseKind;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -375,5 +379,109 @@ public final class McGameView implements GameView {
 	@Override
 	public String playerName() {
 		return Minecraft.getInstance().getUser().getName();
+	}
+
+	@Override
+	public List<ItemInfo> inventory() {
+		LocalPlayer player = mc().player;
+		List<ItemInfo> out = new ArrayList<>();
+		if (player == null) {
+			return out;
+		}
+		List<ItemStack> items = player.getInventory().items;
+		for (int slot = 9; slot < 36 && slot < items.size(); slot++) {
+			ItemStack stack = items.get(slot);
+			out.add(stack.isEmpty() ? null : info(stack));
+		}
+		return out;
+	}
+
+	@Override
+	public int emptySlots() {
+		LocalPlayer player = mc().player;
+		if (player == null) {
+			return -1;
+		}
+		int empty = 0;
+		for (ItemStack stack : player.getInventory().items) {
+			if (stack.isEmpty()) {
+				empty++;
+			}
+		}
+		return empty;
+	}
+
+	@Override
+	public UseKind useKind() {
+		LocalPlayer player = mc().player;
+		if (player == null || !player.isUsingItem()) {
+			return UseKind.NONE;
+		}
+		ItemStack stack = player.getUseItem();
+		Item item = stack.getItem();
+		if (item instanceof net.minecraft.world.item.BowItem) {
+			return UseKind.BOW;
+		}
+		if (item instanceof net.minecraft.world.item.CrossbowItem) {
+			return UseKind.CROSSBOW;
+		}
+		if (item instanceof net.minecraft.world.item.TridentItem) {
+			return UseKind.TRIDENT;
+		}
+		return stack.getUseAnimation() == net.minecraft.world.item.UseAnim.BLOCK ? UseKind.SHIELD : UseKind.OTHER;
+	}
+
+	@Override
+	public int useTicks() {
+		LocalPlayer player = mc().player;
+		return player == null ? 0 : player.getTicksUsingItem();
+	}
+
+	@Override
+	public int useChargeTicks() {
+		LocalPlayer player = mc().player;
+		if (player == null || !(player.getUseItem().getItem() instanceof net.minecraft.world.item.CrossbowItem)) {
+			return 25;
+		}
+		return net.minecraft.world.item.CrossbowItem.getChargeDuration(player.getUseItem());
+	}
+
+	@Override
+	public String worldName() {
+		Minecraft mc = mc();
+		return mc.getSingleplayerServer() == null ? null : mc.getSingleplayerServer().getWorldData().getLevelName();
+	}
+
+	@Override
+	public String getClipboard() {
+		return mc().keyboardHandler.getClipboard();
+	}
+
+	@Override
+	public List<KeyBindingInfo> keyBindings() {
+		List<KeyBindingInfo> out = new ArrayList<>();
+		for (KeyMapping key : mc().options.keyMappings) {
+			out.add(new KeyBindingInfo(key.getName(), Component.translatable(key.getName()).getString(),
+				key.isUnbound() ? "" : key.saveString(), key.getTranslatedKeyMessage().getString()));
+		}
+		return out;
+	}
+
+	@Override
+	public void applyKeyBindings(Map<String, String> keys) {
+		Minecraft mc = mc();
+		for (KeyMapping key : mc.options.keyMappings) {
+			String saved = keys.get(key.getName());
+			if (saved == null) {
+				continue;
+			}
+			try {
+				key.setKey(saved.isEmpty() ? InputConstants.UNKNOWN : InputConstants.getKey(saved));
+			} catch (RuntimeException ignored) {
+				// A key name this version does not know: keep the current key.
+			}
+		}
+		KeyMapping.resetMapping();
+		mc.options.save();
 	}
 }
